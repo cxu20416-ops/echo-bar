@@ -292,6 +292,52 @@
                     android:layout_marginTop="2dp"
                     android:background="@drawable/bg_button"
                     android:paddingHorizontal="8dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="翻译风格（中文自动启用信达雅字幕规则）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <RadioGroup
+                    android:id="@+id/rgTranslateStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rbStyleNatural"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:buttonTint="@color/accent_primary"
+                        android:text="自然字幕"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <RadioButton
+                        android:id="@+id/rbStyleCinema"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:buttonTint="@color/accent_primary"
+                        android:text="影视口语"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <RadioButton
+                        android:id="@+id/rbStyleFormal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:buttonTint="@color/accent_primary"
+                        android:text="书面精准"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+                </RadioGroup>
             </LinearLayout>
 
             <TextView

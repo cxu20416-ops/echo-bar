@@ -583,6 +583,7 @@ class CaptureService : Service() {
                 model = model,
                 sourceLang = src,
                 targetLang = dst,
+                style = AppPrefs.translateStyle(this),
                 recentContext = ctxSnapshot
             )
 
@@ -608,7 +609,7 @@ class CaptureService : Service() {
                 // Keep rolling context window fresh for subsequent clips.
                 synchronized(contextLock) {
                     recentContext.addLast(result.original.ifBlank { "(audio)" } to result.translated)
-                    while (recentContext.size > 2) recentContext.removeFirst()
+                    while (recentContext.size > 3) recentContext.removeFirst()
                 }
 
                 // Never let an older slower response overwrite a newer subtitle.

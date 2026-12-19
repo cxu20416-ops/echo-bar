@@ -77,8 +77,11 @@ object Translator {
             }
 
             if (!translated.isNullOrBlank()) {
-                cache.put(cacheKey, translated)
-                return TranslateResult(translated, p)
+                val polished = GeminiAudioTranslator.cleanupSubtitle(translated)
+                if (polished.isNotEmpty()) {
+                    cache.put(cacheKey, polished)
+                    return TranslateResult(polished, p)
+                }
             }
         }
         return null

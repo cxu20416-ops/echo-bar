@@ -21,6 +21,10 @@ object AppPrefs {
     const val SIZE_MEDIUM = 1
     const val SIZE_LARGE = 2
 
+    const val STYLE_NATURAL = "natural"
+    const val STYLE_CINEMA = "cinema"
+    const val STYLE_FORMAL = "formal"
+
     val GEMINI_MODELS = listOf(
         "gemini-2.5-flash",
         "gemini-2.5-flash-lite",
@@ -59,4 +63,7 @@ object AppPrefs {
 
     fun showOriginal(context: Context): Boolean = sp(context).getBoolean("show_original", true)
     fun setShowOriginal(context: Context, v: Boolean) = sp(context).edit().putBoolean("show_original", v).apply()
+
+    fun translateStyle(context: Context): String = sp(context).getString("translate_style", STYLE_NATURAL) ?: STYLE_NATURAL
+    fun setTranslateStyle(context: Context, v: String) = sp(context).edit().putString("translate_style", v).apply()
 }

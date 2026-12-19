@@ -189,6 +189,23 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
+
+        val rgStyle = findViewById<RadioGroup>(R.id.rgTranslateStyle)
+        rgStyle.check(
+            when (AppPrefs.translateStyle(this)) {
+                AppPrefs.STYLE_CINEMA -> R.id.rbStyleCinema
+                AppPrefs.STYLE_FORMAL -> R.id.rbStyleFormal
+                else -> R.id.rbStyleNatural
+            }
+        )
+        rgStyle.setOnCheckedChangeListener { _, id ->
+            val style = when (id) {
+                R.id.rbStyleCinema -> AppPrefs.STYLE_CINEMA
+                R.id.rbStyleFormal -> AppPrefs.STYLE_FORMAL
+                else -> AppPrefs.STYLE_NATURAL
+            }
+            AppPrefs.setTranslateStyle(this, style)
+        }
     }
 
     private fun syncEngineVisibility(isGemini: Boolean) {

@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0-${{ github.run_number }}
-          name: EchoBar v1.2.0 (#${{ github.run_number }})
+          tag_name: v1.3.0-${{ github.run_number }}
+          name: EchoBar v1.3.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.2.0：翻译引擎与代码全面优化（VAD 220ms 前置缓冲防吞字、自适应噪声底噪、语音占比过滤、2 句滚动上下文提准、2 并发+过期丢弃防延迟堆积、独立历史写入线程、修复 Android 14+ 内录 FGS 权限隐患），并全面重做 Apple Liquid Glass 液态玻璃极简 UI。
+          body: 声幕（EchoBar）v1.3.0：12 种常用语言专属声学/语法优化（新增粤语/葡语/意语），中文目标自动启用「信达雅」字幕级翻译规则，新增「自然字幕 / 影视口语 / 书面精准」风格切换、3 句滚动上下文与中文标点去噪。

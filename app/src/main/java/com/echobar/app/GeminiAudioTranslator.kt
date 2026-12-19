@@ -62,6 +62,7 @@ object GeminiAudioTranslator {
         model: String,
         sourceLang: LangOption,
         targetLang: LangOption,
+        style: String = AppPrefs.STYLE_NATURAL,
         recentContext: List<Pair<String, String>> = emptyList()
     ): GeminiClipResult {
         val key = apiKey.trim()
@@ -70,18 +71,36 @@ object GeminiAudioTranslator {
         }
 
         val srcHint = if (sourceLang.id == "auto") {
-            "auto-detect the spoken language"
+            "Auto-detect the spoken language."
         } else {
-            "the spoken language is ${sourceLang.label}"
+            "Spoken language: ${sourceLang.label}."
         }
+        val styleRule = when (style) {
+            AppPrefs.STYLE_CINEMA -> "Style: vivid movie/drama dialogue, expressive and idiomatic, punchy subtitle rhythm."
+            AppPrefs.STYLE_FORMAL -> "Style: precise, clean, faithful register suited for lectures, news, or technical talks."
+            else -> "Style: natural, accurate, balanced everyday subtitles."
+        }
+        val isChineseTarget = targetLang.id == "zh-CN" || targetLang.id == "zh-TW"
+
         val prompt = buildString {
-            append("You are a concise, accurate real-time movie subtitle interpreter. ")
-            append("Listen to this clip ($srcHint). ")
-            append("Transcribe what is actually spoken and translate it naturally into concise ${targetLang.label} subtitles. ")
-            append("Keep slang, idioms, and names consistent with context. ")
+            append("You are an expert real-time subtitle translator. ")
+            append(srcHint).append(' ')
+            if (sourceLang.acousticHint.isNotEmpty()) {
+                append(sourceLang.acousticHint).append(' ')
+            }
+            append("Translate into ${targetLang.label}. ").append(styleRule).append(' ')
+            if (isChineseTarget) {
+                val script = if (targetLang.id == "zh-TW") "Traditional Chinese" else "Simplified Chinese"
+                append(
+                    "Chinese subtitle craft (信达雅): use $script; " +
+                        "preserve exact meaning, negations, numbers, names, and turns (信); " +
+                        "reorder into natural spoken Chinese—never rigid translationese, restore omitted subjects from context (达); " +
+                        "keep lines concise, remove filler sounds (um/uh/eh), and mirror the speaker's tone/emotion (雅). "
+                )
+            }
             if (recentContext.isNotEmpty()) {
-                append("Recent subtitles for continuity (do NOT repeat them):\n")
-                for ((orig, trans) in recentContext.takeLast(2)) {
+                append("Recent subtitles for continuity and consistent terminology (do NOT repeat them):\n")
+                for ((orig, trans) in recentContext.takeLast(3)) {
                     append("- ").append(orig.take(90)).append(" => ").append(trans.take(90)).append('\n')
                 }
             }
@@ -184,14 +203,24 @@ object GeminiAudioTranslator {
     }
 
     private fun sanitizeResult(res: GeminiClipResult): GeminiClipResult {
-        val origLow = res.original.lowercase()
-        val transLow = res.translated.lowercase()
-        if (res.translated.isEmpty() || res.translated.length == 1 && !res.translated[0].isLetterOrDigit()) {
+        val orig = res.original.trim()
+        val trans = cleanupSubtitle(res.translated)
+        val origLow = orig.lowercase()
+        val transLow = trans.lowercase()
+        if (trans.isEmpty() || (trans.length == 1 && !trans[0].isLetterOrDigit())) {
             return GeminiClipResult("", "")
         }
         if (JUNK_RESPONSES.any { origLow.contains(it) || transLow == it }) {
             return GeminiClipResult("", "")
         }
-        return res
+        return GeminiClipResult(orig, trans)
     }
+
+    fun cleanupSubtitle(raw: String): String =
+        raw.trim()
+            .replace(Regex("\\s+([，。！？；：、])"), "$1")
+            .replace(Regex("([，。！？；：、])\\s+"), "$1")
+            .replace(Regex("\\s{2,}"), " ")
+            .trimEnd('。', '.', ' ')
+            .trim()
 }
