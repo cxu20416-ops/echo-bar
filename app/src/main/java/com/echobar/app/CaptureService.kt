@@ -16,6 +16,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
@@ -33,6 +35,7 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -40,6 +43,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -56,6 +60,7 @@ class CaptureService : Service() {
         const val ACTION_START = "com.echobar.app.action.START"
         const val ACTION_STOP = "com.echobar.app.action.STOP"
         const val ACTION_REFRESH_STYLE = "com.echobar.app.action.REFRESH_STYLE"
+        const val ACTION_UNLOCK = "com.echobar.app.action.UNLOCK"
 
         const val EXTRA_PROJECTION_CODE = "projection_code"
         const val EXTRA_PROJECTION_DATA = "projection_data"
@@ -76,10 +81,18 @@ class CaptureService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var subtitleView: View
+    private lateinit var subToolbar: View
+    private lateinit var subHistoryContainer: LinearLayout
+    private lateinit var btnSubLang: TextView
+    private lateinit var btnSubLock: TextView
     private lateinit var subtitleParams: WindowManager.LayoutParams
     private lateinit var subStatus: TextView
     private lateinit var subOriginal: TextView
     private lateinit var subTranslated: TextView
+    private lateinit var subDraft: TextView
+
+    private lateinit var lockPillView: View
+    private lateinit var lockPillParams: WindowManager.LayoutParams
 
     private lateinit var danmakuView: FrameLayout
     private lateinit var danmakuParams: WindowManager.LayoutParams
@@ -87,6 +100,7 @@ class CaptureService : Service() {
     private lateinit var danmakuCtrlParams: WindowManager.LayoutParams
 
     private var subtitleAdded = false
+    private var lockPillAdded = false
     private var danmakuAdded = false
     private var danmakuLane = 0
 
@@ -106,13 +120,15 @@ class CaptureService : Service() {
     private var lastTranslateReqAt: Long = 0L
     private var lastDisplayedSeq: Int = 0
     private var geminiErrorCount: Int = 0
+    private var currentOriginal: String = ""
+    private var currentTranslated: String = ""
     private val seqGen = AtomicInteger(0)
 
+    private val subtitleHistory = ArrayDeque<Pair<String, String>>()
     private val contextLock = Any()
     private val recentContext = ArrayDeque<Pair<String, String>>()
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    // 2 concurrent workers keep live Gemini captions responsive without piling up.
     private val translateExecutor = Executors.newFixedThreadPool(2)
     private val historyExecutor = Executors.newSingleThreadExecutor()
 
@@ -137,6 +153,12 @@ class CaptureService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_UNLOCK -> {
+                AppPrefs.setOverlayLocked(this, false)
+                applyOverlayModeAndStyle()
+                return START_STICKY
+            }
+
             ACTION_REFRESH_STYLE -> {
                 applyOverlayModeAndStyle()
                 return START_STICKY
@@ -153,6 +175,9 @@ class CaptureService : Service() {
         activeAudioSource = AppPrefs.audioSource(this)
         geminiErrorCount = 0
         lastDisplayedSeq = 0
+        subtitleHistory.clear()
+        currentOriginal = ""
+        currentTranslated = ""
         synchronized(contextLock) { recentContext.clear() }
 
         if (activeEngine == AppPrefs.ENGINE_GEMINI && AppPrefs.geminiApiKey(this).isBlank()) {
@@ -224,20 +249,24 @@ class CaptureService : Service() {
         super.onDestroy()
     }
 
+    private fun langPairShort(): String {
+        val s = Languages.sourceById(AppPrefs.sourceLang(this)).label.take(1)
+        val d = Languages.targetById(AppPrefs.targetLang(this)).label.take(1)
+        return "$s→$d"
+    }
+
     private fun runningText(): String {
-        val src = Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' ')
-        val dst = Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' ')
         val mode = if (activeAudioSource == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"
         val eng = if (activeEngine == AppPrefs.ENGINE_GEMINI) {
             AppPrefs.geminiModel(this)
         } else {
             if (AppPrefs.provider(this) == AppPrefs.PROVIDER_GOOGLE) "Google" else "Bing"
         }
-        return "$mode · $src→$dst · $eng"
+        return "$mode · $eng"
     }
 
     private fun updateStatus(msg: String) {
-        if (::subStatus.isInitialized) subStatus.text = "声幕 · $msg"
+        if (::subStatus.isInitialized) subStatus.text = msg
         statusListener?.invoke(true, msg)
     }
 
@@ -263,6 +292,66 @@ class CaptureService : Service() {
         }
     }
 
+    private fun pushSubtitleLine(original: String, translated: String) {
+        if (currentTranslated.isNotBlank()) {
+            subtitleHistory.addLast(currentOriginal to currentTranslated)
+            while (subtitleHistory.size > 6) subtitleHistory.removeFirst()
+        }
+        currentOriginal = original
+        currentTranslated = translated
+        renderSubtitleLayers()
+        subDraft.visibility = View.GONE
+        subDraft.text = ""
+    }
+
+    private fun renderSubtitleLayers() {
+        val maxLayers = AppPrefs.historyLayers(this)
+        val showOrig = AppPrefs.showOriginal(this)
+        val baseSp = AppPrefs.fontSizeSp(this).toFloat()
+        val colorInt = runCatching { Color.parseColor(AppPrefs.textColorHex(this)) }.getOrDefault(Color.WHITE)
+        val tfStyle = when (AppPrefs.fontStyle(this)) {
+            AppPrefs.FONT_ITALIC -> Typeface.ITALIC
+            AppPrefs.FONT_BOLD -> Typeface.BOLD
+            else -> Typeface.NORMAL
+        }
+
+        // Previous lines (maxLayers - 1)
+        val prevCount = (maxLayers - 1).coerceAtLeast(0)
+        val prevSlice = if (prevCount > 0) subtitleHistory.toList().takeLast(prevCount) else emptyList()
+        subHistoryContainer.removeAllViews()
+        if (prevSlice.isEmpty()) {
+            subHistoryContainer.visibility = View.GONE
+        } else {
+            subHistoryContainer.visibility = View.VISIBLE
+            val density = resources.displayMetrics.density
+            for ((idx, pair) in prevSlice.withIndex()) {
+                val (orig, trans) = pair
+                val fade = 0.45f + 0.3f * ((idx + 1).toFloat() / prevSlice.size)
+                val lineText = if (showOrig && orig.isNotBlank()) "$orig\n$trans" else trans
+                val tv = TextView(this).apply {
+                    text = lineText
+                    textSize = (baseSp - 3f).coerceAtLeast(10f)
+                    setTextColor(colorInt)
+                    alpha = fade
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setShadowLayer(2.5f, 0f, 1f, Color.argb(190, 0, 0, 0))
+                    setPadding(0, 0, 0, (4 * density).toInt())
+                }
+                subHistoryContainer.addView(tv)
+            }
+        }
+
+        subOriginal.visibility = if (showOrig && currentOriginal.isNotBlank()) View.VISIBLE else View.GONE
+        subOriginal.text = currentOriginal
+        subOriginal.textSize = (baseSp - 4f).coerceAtLeast(10f)
+
+        subTranslated.text = currentTranslated.ifBlank { "等待语音输入..." }
+        subTranslated.textSize = baseSp
+        subTranslated.setTextColor(colorInt)
+        subTranslated.setTypeface(null, tfStyle)
+    }
+
     private fun startForegroundCompat(withMediaProjection: Boolean, hasMicPerm: Boolean) {
         val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -271,6 +360,12 @@ class CaptureService : Service() {
         }
         val openApp = PendingIntent.getActivity(
             this, 1, Intent(this, MainActivity::class.java), pendingFlags
+        )
+        val unlockPending = PendingIntent.getService(
+            this,
+            3,
+            Intent(this, CaptureService::class.java).apply { action = ACTION_UNLOCK },
+            pendingFlags
         )
         val stopPending = PendingIntent.getService(
             this,
@@ -285,10 +380,10 @@ class CaptureService : Service() {
             .setContentText(runningText())
             .setOngoing(true)
             .setContentIntent(openApp)
+            .addAction(0, "解锁", unlockPending)
             .addAction(0, getString(R.string.notif_action_stop), stopPending)
             .build()
 
-        // Android 14+: only declare MICROPHONE type when permission is actually granted.
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                 var type = 0
@@ -330,9 +425,14 @@ class CaptureService : Service() {
         val dm = resources.displayMetrics
 
         subtitleView = inflater.inflate(R.layout.overlay_subtitle, null)
+        subToolbar = subtitleView.findViewById(R.id.subToolbar)
+        subHistoryContainer = subtitleView.findViewById(R.id.subHistoryContainer)
+        btnSubLang = subtitleView.findViewById(R.id.btnSubLang)
+        btnSubLock = subtitleView.findViewById(R.id.btnSubLock)
         subStatus = subtitleView.findViewById(R.id.subStatus)
         subOriginal = subtitleView.findViewById(R.id.subOriginal)
         subTranslated = subtitleView.findViewById(R.id.subTranslated)
+        subDraft = subtitleView.findViewById(R.id.subDraft)
 
         val barWidth = (dm.widthPixels * 0.92f).toInt()
         subtitleParams = WindowManager.LayoutParams(
@@ -345,7 +445,27 @@ class CaptureService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = (dm.widthPixels - barWidth) / 2
-            y = (dm.heightPixels * 0.72f).toInt()
+            y = (dm.heightPixels * 0.70f).toInt()
+        }
+
+        // Tiny touchable unlock pill shown at the top-left corner when locked.
+        lockPillView = inflater.inflate(R.layout.overlay_lock_pill, null)
+        lockPillParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = subtitleParams.x
+            y = (subtitleParams.y - (32 * dm.density).toInt()).coerceAtLeast(0)
+        }
+        lockPillView.setOnClickListener {
+            AppPrefs.setOverlayLocked(this, false)
+            applyOverlayModeAndStyle()
+            Toast.makeText(this, "字幕条已解锁", Toast.LENGTH_SHORT).show()
         }
 
         var startX = 0
@@ -353,6 +473,7 @@ class CaptureService : Service() {
         var downRawX = 0f
         var downRawY = 0f
         subtitleView.setOnTouchListener { _, e ->
+            if (AppPrefs.overlayLocked(this)) return@setOnTouchListener false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = subtitleParams.x
@@ -373,12 +494,22 @@ class CaptureService : Service() {
             }
         }
 
+        btnSubLock.setOnClickListener {
+            AppPrefs.setOverlayLocked(this, true)
+            applyOverlayModeAndStyle()
+            Toast.makeText(this, "已锁定防误触，点左上角「解锁」恢复", Toast.LENGTH_SHORT).show()
+        }
+        btnSubLang.setOnClickListener { QuickSettingsActivity.launch(this) }
+        subtitleView.findViewById<View>(R.id.btnSubSettings).setOnClickListener {
+            QuickSettingsActivity.launch(this)
+        }
         subtitleView.findViewById<View>(R.id.btnSubSwitchMode).setOnClickListener {
             AppPrefs.setDisplayMode(this, AppPrefs.MODE_DANMAKU)
             applyOverlayModeAndStyle()
         }
         subtitleView.findViewById<View>(R.id.btnSubStop).setOnClickListener { stopSelf() }
 
+        // Danmaku overlay
         danmakuView = inflater.inflate(R.layout.overlay_danmaku, null) as FrameLayout
         danmakuParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -416,20 +547,48 @@ class CaptureService : Service() {
 
     private fun applyOverlayModeAndStyle() {
         val isDanmaku = AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU
-        val showOrig = AppPrefs.showOriginal(this)
-        val sizeSp = when (AppPrefs.fontSize(this)) {
-            AppPrefs.SIZE_SMALL -> 14f
-            AppPrefs.SIZE_LARGE -> 20f
-            else -> 16f
+        val locked = AppPrefs.overlayLocked(this)
+        val opacityPct = AppPrefs.bgOpacityPct(this)
+        val density = resources.displayMetrics.density
+
+        // Dynamic frosted glass background opacity
+        val bgAlpha = (opacityPct * 255 / 100).coerceIn(0, 245)
+        val strokeAlpha = (opacityPct * 80 / 100).coerceIn(0, 90)
+        subtitleView.background = GradientDrawable().apply {
+            cornerRadius = 20f * density
+            setColor(Color.argb(bgAlpha, 16, 20, 30))
+            if (strokeAlpha > 0) {
+                setStroke((1f * density).toInt(), Color.argb(strokeAlpha, 255, 255, 255))
+            }
         }
-        subTranslated.textSize = sizeSp
-        subOriginal.textSize = (sizeSp - 4f).coerceAtLeast(10f)
-        subOriginal.visibility = if (showOrig) View.VISIBLE else View.GONE
+
+        btnSubLang.text = "${langPairShort()} ▾"
+        btnSubLock.text = if (locked) "🔒" else "🔓"
+        subToolbar.visibility = if (locked) View.GONE else View.VISIBLE
+        if (!AppPrefs.liveDraftEnabled(this)) {
+            subDraft.visibility = View.GONE
+            subDraft.text = ""
+        }
+
+        subtitleParams.flags = if (locked) {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        } else {
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        }
+
+        renderSubtitleLayers()
 
         if (isDanmaku) {
             if (subtitleAdded) {
                 runCatching { windowManager.removeView(subtitleView) }
                 subtitleAdded = false
+            }
+            if (lockPillAdded) {
+                runCatching { windowManager.removeView(lockPillView) }
+                lockPillAdded = false
             }
             if (!danmakuAdded) {
                 runCatching {
@@ -449,6 +608,24 @@ class CaptureService : Service() {
                     windowManager.addView(subtitleView, subtitleParams)
                     subtitleAdded = true
                 }
+            } else {
+                runCatching { windowManager.updateViewLayout(subtitleView, subtitleParams) }
+            }
+
+            if (locked) {
+                lockPillParams.x = subtitleParams.x
+                lockPillParams.y = (subtitleParams.y - (32 * density).toInt()).coerceAtLeast(0)
+                if (!lockPillAdded) {
+                    runCatching {
+                        windowManager.addView(lockPillView, lockPillParams)
+                        lockPillAdded = true
+                    }
+                } else {
+                    runCatching { windowManager.updateViewLayout(lockPillView, lockPillParams) }
+                }
+            } else if (lockPillAdded) {
+                runCatching { windowManager.removeView(lockPillView) }
+                lockPillAdded = false
             }
         }
         updateStatus(runningText())
@@ -458,6 +635,10 @@ class CaptureService : Service() {
         if (subtitleAdded) {
             runCatching { windowManager.removeView(subtitleView) }
             subtitleAdded = false
+        }
+        if (lockPillAdded) {
+            runCatching { windowManager.removeView(lockPillView) }
+            lockPillAdded = false
         }
         if (danmakuAdded) {
             runCatching { windowManager.removeView(danmakuView) }
@@ -534,13 +715,18 @@ class CaptureService : Service() {
             silenceSplitMs = 680,
             softMaxMs = 3600,
             hardMaxMs = 5200,
+            peekIntervalMs = 2200,
+            onLivePeek = { pcm ->
+                if (AppPrefs.liveDraftEnabled(this)) {
+                    submitGeminiDraft(pcm)
+                }
+            },
             onChunk = { pcm -> submitGeminiChunk(pcm, useInternal) }
         )
 
         pumping.set(true)
         record.startRecording()
         audioPumpThread = Thread({
-            // Smaller 100ms reads give crisp VAD pause detection.
             val buf = ByteArray(READ_FRAME_BYTES)
             try {
                 while (pumping.get() && !stopping.get()) {
@@ -557,6 +743,45 @@ class CaptureService : Service() {
         }
     }
 
+    private fun submitGeminiDraft(pcm: ByteArray) {
+        if (stopping.get()) return
+        val apiKey = AppPrefs.geminiApiKey(this)
+        val model = AppPrefs.geminiModel(this)
+        val src = Languages.sourceById(AppPrefs.sourceLang(this))
+        val dst = Languages.targetById(AppPrefs.targetLang(this))
+        val capturedAt = System.currentTimeMillis()
+        val draftSeq = seqGen.get()
+
+        translateExecutor.execute {
+            if (stopping.get() || System.currentTimeMillis() - capturedAt > 3_500L) return@execute
+            val wav = GeminiAudioTranslator.pcm16ToWav(pcm, SAMPLE_RATE, 1)
+            val result = GeminiAudioTranslator.transcribeAndTranslate(
+                wavBytes = wav,
+                apiKey = apiKey,
+                model = model,
+                sourceLang = src,
+                targetLang = dst,
+                style = AppPrefs.STYLE_NATURAL
+            )
+            if (result.error != null || (result.original.isBlank() && result.translated.isBlank())) {
+                return@execute
+            }
+            mainHandler.post {
+                // Only display draft if no newer final subtitle already replaced it.
+                if (stopping.get() || !AppPrefs.liveDraftEnabled(this) || lastDisplayedSeq > draftSeq) {
+                    return@post
+                }
+                val draftText = buildString {
+                    append("实时: ")
+                    if (result.original.isNotBlank()) append(result.original).append(" ≈ ")
+                    append(result.translated)
+                }
+                subDraft.text = draftText
+                subDraft.visibility = View.VISIBLE
+            }
+        }
+    }
+
     private fun submitGeminiChunk(pcm: ByteArray, isInternal: Boolean) {
         if (stopping.get()) return
         val apiKey = AppPrefs.geminiApiKey(this)
@@ -569,12 +794,11 @@ class CaptureService : Service() {
         val ctxSnapshot = synchronized(contextLock) { recentContext.toList() }
 
         translateExecutor.execute {
-            // Drop stale queued clips so captions stay glued to live audio.
             if (stopping.get() || System.currentTimeMillis() - capturedAt > MAX_STALE_MS) {
                 return@execute
             }
             mainHandler.post {
-                if (!stopping.get()) updateStatus("听译中 · $model")
+                if (!stopping.get()) updateStatus("听译中...")
             }
 
             val wav = GeminiAudioTranslator.pcm16ToWav(pcm, SAMPLE_RATE, 1)
@@ -592,7 +816,7 @@ class CaptureService : Service() {
                 if (stopping.get()) return@post
                 if (result.error != null) {
                     geminiErrorCount += 1
-                    updateStatus("出错：${result.error.take(28)}")
+                    updateStatus("出错：${result.error.take(24)}")
                     if (geminiErrorCount == 1) {
                         Toast.makeText(this, "Gemini 调用失败：${result.error}", Toast.LENGTH_LONG).show()
                     }
@@ -607,19 +831,14 @@ class CaptureService : Service() {
                 updateStatus(runningText())
                 if (result.translated.isBlank()) return@post
 
-                // Keep rolling context window fresh for subsequent clips.
                 synchronized(contextLock) {
                     recentContext.addLast(result.original.ifBlank { "(audio)" } to result.translated)
                     while (recentContext.size > 3) recentContext.removeFirst()
                 }
 
-                // Never let an older slower response overwrite a newer subtitle.
                 if (seq >= lastDisplayedSeq) {
                     lastDisplayedSeq = seq
-                    if (AppPrefs.showOriginal(this) && result.original.isNotBlank()) {
-                        subOriginal.text = result.original
-                    }
-                    subTranslated.text = result.translated
+                    pushSubtitleLine(result.original, result.translated)
                 }
 
                 if (AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU) {
@@ -806,7 +1025,10 @@ class CaptureService : Service() {
     }
 
     private fun handleRecognizedText(text: String, isFinal: Boolean) {
-        if (AppPrefs.showOriginal(this)) subOriginal.text = text
+        if (!isFinal && AppPrefs.liveDraftEnabled(this)) {
+            subDraft.text = "实时: $text"
+            subDraft.visibility = View.VISIBLE
+        }
         val now = System.currentTimeMillis()
         if (!isFinal && now - lastTranslateReqAt < 500L) return
         lastTranslateReqAt = now
@@ -821,13 +1043,18 @@ class CaptureService : Service() {
             val res = Translator.translate(text, src, dst, prefProvider) ?: return@execute
             mainHandler.post {
                 if (stopping.get()) return@post
-                if (isFinal || seq >= lastDisplayedSeq) {
-                    lastDisplayedSeq = seq
-                    subTranslated.text = res.text
-                    updateStatus("${if (audioTag == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"} · ${res.providerUsed}")
+                if (!isFinal) {
+                    if (AppPrefs.liveDraftEnabled(this) && seq >= lastDisplayedSeq) {
+                        subDraft.text = "实时: $text ≈ ${res.text}"
+                        subDraft.visibility = View.VISIBLE
+                    }
+                    return@post
                 }
-                if (isFinal && text != lastFinalSaved) {
+                if (text != lastFinalSaved) {
                     lastFinalSaved = text
+                    lastDisplayedSeq = seq
+                    pushSubtitleLine(text, res.text)
+                    updateStatus("${if (audioTag == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"} · ${res.providerUsed}")
                     if (AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU) {
                         spawnDanmaku(res.text)
                     }
@@ -847,15 +1074,12 @@ class CaptureService : Service() {
     private fun spawnDanmaku(text: String) {
         if (!danmakuAdded) return
         val dm = resources.displayMetrics
-        val sizeSp = when (AppPrefs.fontSize(this)) {
-            AppPrefs.SIZE_SMALL -> 15f
-            AppPrefs.SIZE_LARGE -> 22f
-            else -> 18f
-        }
+        val sizeSp = AppPrefs.fontSizeSp(this).toFloat()
+        val colorInt = runCatching { Color.parseColor(AppPrefs.textColorHex(this)) }.getOrDefault(Color.WHITE)
         val lane = (danmakuLane++ % 3)
         val tv = TextView(this).apply {
             this.text = text
-            setTextColor(Color.WHITE)
+            setTextColor(colorInt)
             textSize = sizeSp
             setShadowLayer(5f, 0f, 1.5f, Color.argb(220, 0, 0, 0))
             setSingleLine(true)

@@ -37,6 +37,12 @@
             android:name=".HistoryActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".QuickSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.EchoBar.Dialog" />
+
         <service
             android:name=".CaptureService"
             android:exported="false"

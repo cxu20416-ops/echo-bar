@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.2-${{ github.run_number }}
-          name: EchoBar v1.4.2 (#${{ github.run_number }})
+          tag_name: v1.5.0-${{ github.run_number }}
+          name: EchoBar v1.5.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.4.2：模型选择器升级为带下拉箭头「▾」的可点胶囊 + 列表弹窗 + 「确认切换」按键（切换后自动验证连通性并同步更新状态栏显示）。
+          body: 声幕（EchoBar）v1.5.0：悬浮窗全面自定义——支持保留 1～5 层历史翻译、正在录音实时词句与大致意思草稿预览、左上角防误触锁（🔒 解锁胶囊 + 通知栏解锁兜底）、顶栏快捷语言切换、右上角 ⚙ 实时调节字号/字体样式/6色译文/背景透明度。

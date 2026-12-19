@@ -20,6 +20,8 @@ class AudioVadChunker(
     private val silenceSplitMs: Int = 680,
     private val softMaxMs: Int = 3600,
     private val hardMaxMs: Int = 5200,
+    private val peekIntervalMs: Int = 2200,
+    private val onLivePeek: ((ByteArray) -> Unit)? = null,
     private val onChunk: (ByteArray) -> Unit
 ) {
     private val bytesPerMs = sampleRate * 2 / 1000
@@ -32,6 +34,7 @@ class AudioVadChunker(
     private var inSpeech = false
     private var silenceBytes = 0
     private var speechBytes = 0
+    private var lastPeekAtMs = 0L
     private var noiseFloor = baseRmsThreshold * 0.55
 
     // Track lowest-energy frame index inside [softMaxMs..hardMaxMs] window for soft cut.
@@ -83,6 +86,15 @@ class AudioVadChunker(
         val silenceMs = silenceBytes / bytesPerMs
         val speechMs = speechBytes / bytesPerMs
         val voicedRatio = if (totalBytes > 0) speechBytes.toDouble() / totalBytes else 0.0
+
+        // Emit non-destructive live preview snapshot mid-utterance when enabled.
+        val nowMs = System.currentTimeMillis()
+        if (onLivePeek != null && speechMs >= 1400 && totalMs < softMaxMs &&
+            nowMs - lastPeekAtMs >= peekIntervalMs && voicedRatio >= 0.30
+        ) {
+            lastPeekAtMs = nowMs
+            onLivePeek.invoke(buffer.toByteArray())
+        }
 
         // Natural pause cut: ignore short breaths (< 680ms) so clauses stay complete.
         if (silenceMs >= silenceSplitMs && speechMs >= minSpeechMs) {
@@ -154,6 +166,7 @@ class AudioVadChunker(
         inSpeech = false
         silenceBytes = 0
         speechBytes = 0
+        lastPeekAtMs = 0L
         bestDipOffset = -1
         bestDipRms = Double.MAX_VALUE
     }

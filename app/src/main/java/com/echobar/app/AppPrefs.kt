@@ -25,10 +25,24 @@ object AppPrefs {
     const val STYLE_CINEMA = "cinema"
     const val STYLE_FORMAL = "formal"
 
+    const val FONT_NORMAL = 0
+    const val FONT_BOLD = 1
+    const val FONT_ITALIC = 2
+
+    val SUBTITLE_COLOR_PRESETS = listOf(
+        "#FFFFFF" to "纯白",
+        "#FFE066" to "暖黄",
+        "#7AC7FF" to "冰蓝",
+        "#86EFAC" to "薄荷",
+        "#F9A8D4" to "柔粉",
+        "#FDBA74" to "琥珀"
+    )
+
     val GEMINI_MODELS = listOf(
-        "gemini-3.5-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
         "gemini-3.8-flash",
-        "gemini-2.5-flash"
+        "gemini-3.5-flash-lite"
     )
 
     private fun sp(context: Context) =
@@ -70,7 +84,36 @@ object AppPrefs {
     fun setDisplayMode(context: Context, v: String) = sp(context).edit().putString("display_mode", v).apply()
 
     fun fontSize(context: Context): Int = sp(context).getInt("font_size", SIZE_MEDIUM)
-    fun setFontSize(context: Context, v: Int) = sp(context).edit().putInt("font_size", v).apply()
+    fun setFontSize(context: Context, v: Int) {
+        sp(context).edit().putInt("font_size", v).apply()
+        val spVal = when (v) {
+            SIZE_SMALL -> 14
+            SIZE_LARGE -> 20
+            else -> 16
+        }
+        setFontSizeSp(context, spVal)
+    }
+
+    fun fontSizeSp(context: Context): Int = sp(context).getInt("font_size_sp", 16).coerceIn(12, 28)
+    fun setFontSizeSp(context: Context, v: Int) = sp(context).edit().putInt("font_size_sp", v.coerceIn(12, 28)).apply()
+
+    fun fontStyle(context: Context): Int = sp(context).getInt("font_style", FONT_BOLD)
+    fun setFontStyle(context: Context, v: Int) = sp(context).edit().putInt("font_style", v).apply()
+
+    fun textColorHex(context: Context): String = sp(context).getString("text_color_hex", "#FFFFFF") ?: "#FFFFFF"
+    fun setTextColorHex(context: Context, v: String) = sp(context).edit().putString("text_color_hex", v).apply()
+
+    fun bgOpacityPct(context: Context): Int = sp(context).getInt("bg_opacity_pct", 76).coerceIn(0, 95)
+    fun setBgOpacityPct(context: Context, v: Int) = sp(context).edit().putInt("bg_opacity_pct", v.coerceIn(0, 95)).apply()
+
+    fun historyLayers(context: Context): Int = sp(context).getInt("history_layers", 2).coerceIn(1, 5)
+    fun setHistoryLayers(context: Context, v: Int) = sp(context).edit().putInt("history_layers", v.coerceIn(1, 5)).apply()
+
+    fun liveDraftEnabled(context: Context): Boolean = sp(context).getBoolean("live_draft_enabled", true)
+    fun setLiveDraftEnabled(context: Context, v: Boolean) = sp(context).edit().putBoolean("live_draft_enabled", v).apply()
+
+    fun overlayLocked(context: Context): Boolean = sp(context).getBoolean("overlay_locked", false)
+    fun setOverlayLocked(context: Context, v: Boolean) = sp(context).edit().putBoolean("overlay_locked", v).apply()
 
     fun showOriginal(context: Context): Boolean = sp(context).getBoolean("show_original", true)
     fun setShowOriginal(context: Context, v: Boolean) = sp(context).edit().putBoolean("show_original", v).apply()

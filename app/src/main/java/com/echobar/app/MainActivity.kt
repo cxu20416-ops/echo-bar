@@ -376,6 +376,10 @@ class MainActivity : AppCompatActivity() {
             AppPrefs.setShowOriginal(this, checked)
             refreshRunningStyle()
         }
+
+        findViewById<Button>(R.id.btnCustomizeOverlay).setOnClickListener {
+            QuickSettingsActivity.launch(this)
+        }
     }
 
     private fun refreshRunningStyle() {
