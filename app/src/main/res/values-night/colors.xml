@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_bg">#B82B21</color>
+
+    <color name="surface_bg">#161618</color>
+    <color name="surface_card">#25252A</color>
+    <color name="surface_card_bottom">#1E1E22</color>
+    <color name="surface_subtle">#2A2A30</color>
+    <color name="surface_button_top">#34343B</color>
+    <color name="surface_button_bottom">#25252B</color>
+    <color name="surface_danger">#382224</color>
+    <color name="surface_danger_bottom">#2B191B</color>
+    <color name="surface_chip">#32323A</color>
+    <color name="surface_selected">#352122</color>
+
+    <color name="border_subtle">#3C3C44</color>
+    <color name="divider_line">#34343C</color>
+
+    <color name="text_primary">#F2F0EC</color>
+    <color name="text_secondary">#C7C3BC</color>
+    <color name="text_muted">#949088</color>
+    <color name="text_hint">#6E6B65</color>
+    <color name="text_chip">#E5E2DC</color>
+
+    <color name="accent_primary">#E04A3F</color>
+    <color name="accent_start">#E65B50</color>
+    <color name="accent_end">#BA2E24</color>
+    <color name="accent_highlight">#F08B83</color>
+    <color name="accent_danger">#F2746B</color>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">声幕</string>
+    <string name="notif_channel_name">声幕实时翻译</string>
+    <string name="notif_title">声幕实时翻译运行中</string>
+    <string name="notif_text">正在聆听并实时翻译字幕/弹幕</string>
+    <string name="notif_action_stop">停止</string>
+</resources>

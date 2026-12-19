@@ -1,0 +1,171 @@
+package com.echobar.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class HistoryActivity : AppCompatActivity() {
+
+    private lateinit var tvTitle: TextView
+    private lateinit var tvEmpty: TextView
+    private lateinit var etSearch: EditText
+    private lateinit var adapter: HistoryAdapter
+
+    private val io = Executors.newSingleThreadExecutor()
+    private var currentRecords: List<HistoryRecord> = emptyList()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_history)
+
+        tvTitle = findViewById(R.id.tvHistoryTitle)
+        tvEmpty = findViewById(R.id.tvHistoryEmpty)
+        etSearch = findViewById(R.id.etSearch)
+
+        findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btnExportTxt).setOnClickListener { exportFile("txt") }
+        findViewById<Button>(R.id.btnExportSrt).setOnClickListener { exportFile("srt") }
+        findViewById<Button>(R.id.btnClearHistory).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("清空历史记录")
+                .setMessage("确定删除全部翻译历史吗？")
+                .setPositiveButton("清空") { _, _ ->
+                    io.execute {
+                        HistoryDb.get(this).clear()
+                        runOnUiThread { reload(etSearch.text.toString()) }
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        }
+
+        val recycler = findViewById<RecyclerView>(R.id.recyclerHistory)
+        recycler.layoutManager = LinearLayoutManager(this)
+        adapter = HistoryAdapter(
+            onCopy = { rec, both ->
+                val text = if (both) "${rec.originalText}\n${rec.translatedText}" else rec.translatedText
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("EchoBar", text))
+                Toast.makeText(this, if (both) "已复制原文+译文" else "已复制译文", Toast.LENGTH_SHORT).show()
+            },
+            onDelete = { rec ->
+                io.execute {
+                    HistoryDb.get(this).delete(rec.id)
+                    runOnUiThread { reload(etSearch.text.toString()) }
+                }
+            }
+        )
+        recycler.adapter = adapter
+
+        etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                reload(s?.toString().orEmpty())
+            }
+        })
+
+        reload("")
+    }
+
+    private fun reload(keyword: String) {
+        io.execute {
+            val list = HistoryDb.get(this).query(keyword)
+            runOnUiThread {
+                currentRecords = list
+                tvTitle.text = "翻译历史 (${list.size})"
+                tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+                adapter.submit(list)
+            }
+        }
+    }
+
+    private fun exportFile(ext: String) {
+        if (currentRecords.isEmpty()) {
+            Toast.makeText(this, "当前没有可导出的记录", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val content = if (ext == "srt") {
+            HistoryDb.formatSrt(currentRecords)
+        } else {
+            HistoryDb.formatTxt(currentRecords)
+        }
+        val dir = File(cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, "echobar_${System.currentTimeMillis()}.$ext")
+        file.writeText(content, Charsets.UTF_8)
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = if (ext == "srt") "application/x-subrip" else "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(share, "导出翻译历史"))
+    }
+
+    override fun onDestroy() {
+        io.shutdown()
+        super.onDestroy()
+    }
+
+    private class HistoryAdapter(
+        private val onCopy: (HistoryRecord, Boolean) -> Unit,
+        private val onDelete: (HistoryRecord) -> Unit
+    ) : RecyclerView.Adapter<HistoryAdapter.VH>() {
+
+        private var items: List<HistoryRecord> = emptyList()
+        private val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
+
+        fun submit(data: List<HistoryRecord>) {
+            items = data
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_history, parent, false)
+            return VH(v)
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val r = items[position]
+            val srcTag = if (r.audioSource == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"
+            holder.meta.text = "${fmt.format(Date(r.timestamp))} · $srcTag · ${r.sourceLang}→${r.targetLang} · ${r.provider}"
+            holder.orig.text = r.originalText
+            holder.trans.text = r.translatedText
+            holder.itemView.setOnClickListener { onCopy(r, false) }
+            holder.itemView.setOnLongClickListener {
+                onCopy(r, true)
+                true
+            }
+            holder.delete.setOnClickListener { onDelete(r) }
+        }
+
+        class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val meta: TextView = v.findViewById(R.id.histMeta)
+            val orig: TextView = v.findViewById(R.id.histOriginal)
+            val trans: TextView = v.findViewById(R.id.histTranslated)
+            val delete: TextView = v.findViewById(R.id.histDelete)
+        }
+    }
+}

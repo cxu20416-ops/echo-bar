@@ -1,0 +1,44 @@
+package com.echobar.app
+
+import android.content.Context
+
+object AppPrefs {
+    private const val PREF = "echobar_prefs"
+
+    const val SOURCE_INTERNAL = "internal"
+    const val SOURCE_MIC = "mic"
+
+    const val PROVIDER_BING = "bing"
+    const val PROVIDER_GOOGLE = "google"
+
+    const val MODE_SUBTITLE = "subtitle"
+    const val MODE_DANMAKU = "danmaku"
+
+    const val SIZE_SMALL = 0
+    const val SIZE_MEDIUM = 1
+    const val SIZE_LARGE = 2
+
+    private fun sp(context: Context) =
+        context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    fun sourceLang(context: Context): String = sp(context).getString("source_lang", "en") ?: "en"
+    fun setSourceLang(context: Context, v: String) = sp(context).edit().putString("source_lang", v).apply()
+
+    fun targetLang(context: Context): String = sp(context).getString("target_lang", "zh-CN") ?: "zh-CN"
+    fun setTargetLang(context: Context, v: String) = sp(context).edit().putString("target_lang", v).apply()
+
+    fun audioSource(context: Context): String = sp(context).getString("audio_source", SOURCE_MIC) ?: SOURCE_MIC
+    fun setAudioSource(context: Context, v: String) = sp(context).edit().putString("audio_source", v).apply()
+
+    fun provider(context: Context): String = sp(context).getString("provider", PROVIDER_BING) ?: PROVIDER_BING
+    fun setProvider(context: Context, v: String) = sp(context).edit().putString("provider", v).apply()
+
+    fun displayMode(context: Context): String = sp(context).getString("display_mode", MODE_SUBTITLE) ?: MODE_SUBTITLE
+    fun setDisplayMode(context: Context, v: String) = sp(context).edit().putString("display_mode", v).apply()
+
+    fun fontSize(context: Context): Int = sp(context).getInt("font_size", SIZE_MEDIUM)
+    fun setFontSize(context: Context, v: Int) = sp(context).edit().putInt("font_size", v).apply()
+
+    fun showOriginal(context: Context): Boolean = sp(context).getBoolean("show_original", true)
+    fun setShowOriginal(context: Context, v: Boolean) = sp(context).edit().putBoolean("show_original", v).apply()
+}
