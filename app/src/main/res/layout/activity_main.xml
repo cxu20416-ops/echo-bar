@@ -282,7 +282,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="模型"
+                    android:text="当前模型（点下方胶囊选择并确认切换）"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
@@ -293,13 +293,20 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <Spinner
-                        android:id="@+id/spinnerGeminiModel"
+                    <TextView
+                        android:id="@+id/btnPickGeminiModel"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_button"
-                        android:paddingHorizontal="8dp" />
+                        android:ellipsize="middle"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="12dp"
+                        android:singleLine="true"
+                        android:text="gemini-flash-lite-latest  ▾"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
 
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/btnTestGemini"

@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.1-${{ github.run_number }}
-          name: EchoBar v1.4.1 (#${{ github.run_number }})
+          tag_name: v1.4.2-${{ github.run_number }}
+          name: EchoBar v1.4.2 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.4.1：修复旧参数 thinkingBudget 导致的 Gemini HTTP 400 调用失败，新增「拉取并测试」按钮自动获取账号最新可用 Flash 模型并回显详细报错，同时修复平板顶部状态栏重叠。
+          body: 声幕（EchoBar）v1.4.2：模型选择器升级为带下拉箭头「▾」的可点胶囊 + 列表弹窗 + 「确认切换」按键（切换后自动验证连通性并同步更新状态栏显示）。

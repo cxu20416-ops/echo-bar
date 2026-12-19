@@ -178,29 +178,55 @@ class MainActivity : AppCompatActivity() {
             btnVis.text = if (keyVisible) "隐藏" else "显示"
         }
 
-        val modelSpinner = findViewById<Spinner>(R.id.spinnerGeminiModel)
-        var modelList = AppPrefs.cachedGeminiModels(this)
-        fun bindModels(list: List<String>, prefer: String) {
-            modelList = list
-            modelSpinner.adapter = ArrayAdapter(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                list
-            )
-            val pos = list.indexOf(prefer).coerceAtLeast(0)
-            modelSpinner.setSelection(pos)
-            AppPrefs.setGeminiModel(this, list[pos])
-        }
-        bindModels(modelList, AppPrefs.geminiModel(this))
-        modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                modelList.getOrNull(position)?.let { AppPrefs.setGeminiModel(this@MainActivity, it) }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-
+        val btnPickModel = findViewById<TextView>(R.id.btnPickGeminiModel)
         val btnTest = findViewById<Button>(R.id.btnTestGemini)
         val tvTestStatus = findViewById<TextView>(R.id.tvGeminiStatus)
+        var modelList = AppPrefs.cachedGeminiModels(this)
+
+        fun renderSelectedModel(model: String) {
+            btnPickModel.text = "$model  ▾"
+        }
+        renderSelectedModel(AppPrefs.geminiModel(this))
+
+        btnPickModel.setOnClickListener {
+            val items = modelList.toTypedArray()
+            var checkedIdx = modelList.indexOf(AppPrefs.geminiModel(this)).coerceAtLeast(0)
+            AlertDialog.Builder(this)
+                .setTitle("选择 Gemini 模型（共 ${items.size} 个）")
+                .setSingleChoiceItems(items, checkedIdx) { _, which ->
+                    checkedIdx = which
+                }
+                .setPositiveButton("确认切换") { _, _ ->
+                    val chosen = items.getOrNull(checkedIdx) ?: return@setPositiveButton
+                    AppPrefs.setGeminiModel(this, chosen)
+                    renderSelectedModel(chosen)
+                    refreshRunningStyle()
+                    val key = etGeminiKey.text?.toString()?.trim().orEmpty()
+                    if (key.isEmpty()) {
+                        tvTestStatus.text = "已切换为：$chosen"
+                        return@setPositiveButton
+                    }
+                    tvTestStatus.text = "正在验证切换后的模型：$chosen..."
+                    testExecutor.execute {
+                        val pingErr = GeminiAudioTranslator.testConnection(key, chosen)
+                        runOnUiThread {
+                            tvTestStatus.text = if (pingErr == null) {
+                                "已确认切换并可用：$chosen"
+                            } else {
+                                "已切换为 $chosen，但测试失败：$pingErr"
+                            }
+                            Toast.makeText(
+                                this,
+                                if (pingErr == null) "已切换：$chosen" else "该模型测试失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        }
+
         btnTest.setOnClickListener {
             val key = etGeminiKey.text?.toString()?.trim().orEmpty()
             if (key.isEmpty()) {
@@ -233,10 +259,13 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     btnTest.isEnabled = true
                     btnTest.text = "拉取并测试"
+                    modelList = models
                     AppPrefs.setCachedGeminiModels(this, models)
-                    bindModels(models, chosen)
+                    AppPrefs.setGeminiModel(this, chosen)
+                    renderSelectedModel(chosen)
+                    refreshRunningStyle()
                     tvTestStatus.text = if (pingErr == null) {
-                        "连接成功！已拉取 ${models.size} 个模型，当前已选：$chosen"
+                        "连接成功！共 ${models.size} 个模型（点上方胶囊查看全部并切换），当前：$chosen"
                     } else {
                         "已拉取 ${models.size} 个模型，但测试 $chosen 失败：$pingErr"
                     }
@@ -452,7 +481,12 @@ class MainActivity : AppCompatActivity() {
         val granted = Settings.canDrawOverlays(this)
         permissionRow.visibility = if (granted) View.GONE else View.VISIBLE
         tvOverlayTip.visibility = if (granted) View.GONE else View.VISIBLE
-        tvStatus.text = if (CaptureService.isRunning) "状态：运行中" else "状态：未运行"
+        val activeModel = if (AppPrefs.engineMode(this) == AppPrefs.ENGINE_GEMINI) {
+            " · ${AppPrefs.geminiModel(this)}"
+        } else {
+            " · ${if (AppPrefs.provider(this) == AppPrefs.PROVIDER_GOOGLE) "Google" else "Bing"}"
+        }
+        tvStatus.text = if (CaptureService.isRunning) "状态：运行中$activeModel" else "状态：未运行$activeModel"
         btnToggleCapture.text = if (CaptureService.isRunning) "停止实时翻译" else "开启实时翻译"
     }
 }
