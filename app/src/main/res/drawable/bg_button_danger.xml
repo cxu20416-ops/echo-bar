@@ -6,8 +6,8 @@
         android:endColor="@color/surface_danger_bottom"
         android:startColor="@color/surface_danger"
         android:type="linear" />
-    <corners android:radius="8dp" />
+    <corners android:radius="999dp" />
     <stroke
-        android:width="0.8dp"
+        android:width="0.7dp"
         android:color="@color/border_subtle" />
 </shape>

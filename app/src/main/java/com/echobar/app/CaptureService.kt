@@ -63,6 +63,8 @@ class CaptureService : Service() {
         private const val CHANNEL_ID = "echobar_capture"
         private const val NOTIF_ID = 2001
         private const val SAMPLE_RATE = 16000
+        private const val READ_FRAME_BYTES = 3200 // 100ms at 16 kHz mono PCM16
+        private const val MAX_STALE_MS = 6500L
 
         @Volatile
         var isRunning: Boolean = false
@@ -102,11 +104,17 @@ class CaptureService : Service() {
     private var lastPartialText: String = ""
     private var lastFinalSaved: String = ""
     private var lastTranslateReqAt: Long = 0L
+    private var lastDisplayedSeq: Int = 0
     private var geminiErrorCount: Int = 0
     private val seqGen = AtomicInteger(0)
 
+    private val contextLock = Any()
+    private val recentContext = ArrayDeque<Pair<String, String>>()
+
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val translateExecutor = Executors.newSingleThreadExecutor()
+    // 2 concurrent workers keep live Gemini captions responsive without piling up.
+    private val translateExecutor = Executors.newFixedThreadPool(2)
+    private val historyExecutor = Executors.newSingleThreadExecutor()
 
     private val restartRunnable = Runnable {
         if (!stopping.get() && activeEngine == AppPrefs.ENGINE_FREE_SYSTEM) {
@@ -144,6 +152,8 @@ class CaptureService : Service() {
         activeEngine = AppPrefs.engineMode(this)
         activeAudioSource = AppPrefs.audioSource(this)
         geminiErrorCount = 0
+        lastDisplayedSeq = 0
+        synchronized(contextLock) { recentContext.clear() }
 
         if (activeEngine == AppPrefs.ENGINE_GEMINI && AppPrefs.geminiApiKey(this).isBlank()) {
             Toast.makeText(this, "请先在主界面填写 Gemini API Key", Toast.LENGTH_LONG).show()
@@ -167,20 +177,18 @@ class CaptureService : Service() {
             Toast.makeText(this, "未获得内录授权，已切换为麦克风模式", Toast.LENGTH_SHORT).show()
         }
 
-        if (activeAudioSource == AppPrefs.SOURCE_MIC &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        val hasMicPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!wantInternal && !hasMicPerm) {
             Toast.makeText(this, "请先授予录音权限", Toast.LENGTH_SHORT).show()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        startForegroundCompat(wantInternal)
+        startForegroundCompat(wantInternal, hasMicPerm)
         applyOverlayModeAndStyle()
 
         if (activeEngine == AppPrefs.ENGINE_GEMINI) {
-            // Gemini mode uses direct PCM16 + VAD chunking for BOTH internal (API 29+) and mic (API 23+).
             startGeminiPipeline(wantInternal, projCode, projData)
         } else if (wantInternal) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -210,6 +218,7 @@ class CaptureService : Service() {
         mainHandler.removeCallbacks(restartRunnable)
         stopAudioAndSpeech()
         translateExecutor.shutdownNow()
+        historyExecutor.shutdown()
         removeOverlays()
         mainHandler.post { statusListener?.invoke(false, "已停止") }
         super.onDestroy()
@@ -232,7 +241,29 @@ class CaptureService : Service() {
         statusListener?.invoke(true, msg)
     }
 
-    private fun startForegroundCompat(withMediaProjection: Boolean) {
+    private fun saveHistory(
+        sourceLang: String,
+        targetLang: String,
+        audioSource: String,
+        provider: String,
+        original: String,
+        translated: String
+    ) {
+        historyExecutor.execute {
+            runCatching {
+                HistoryDb.get(this).insert(
+                    sourceLang = sourceLang,
+                    targetLang = targetLang,
+                    audioSource = audioSource,
+                    provider = provider,
+                    originalText = original,
+                    translatedText = translated
+                )
+            }
+        }
+    }
+
+    private fun startForegroundCompat(withMediaProjection: Boolean, hasMicPerm: Boolean) {
         val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         } else {
@@ -257,13 +288,13 @@ class CaptureService : Service() {
             .addAction(0, getString(R.string.notif_action_stop), stopPending)
             .build()
 
+        // Android 14+: only declare MICROPHONE type when permission is actually granted.
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                if (withMediaProjection) {
-                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-                }
-                startForeground(NOTIF_ID, notif, type)
+                var type = 0
+                if (hasMicPerm) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                if (withMediaProjection) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                if (type != 0) startForeground(NOTIF_ID, notif, type) else startForeground(NOTIF_ID, notif)
             }
 
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && withMediaProjection -> {
@@ -436,7 +467,7 @@ class CaptureService : Service() {
     }
 
     // -------------------------------------------------------------------------
-    // Gemini Flash direct audio pipeline (internal API 29+ or mic API 23+)
+    // Gemini Flash direct audio pipeline (internal API 29+ / mic API 23+)
     // -------------------------------------------------------------------------
     @SuppressLint("MissingPermission")
     private fun startGeminiPipeline(useInternal: Boolean, projCode: Int, projData: Intent?) {
@@ -444,7 +475,7 @@ class CaptureService : Service() {
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
-        ).coerceAtLeast(4096)
+        ).coerceAtLeast(READ_FRAME_BYTES * 2)
 
         val record = try {
             if (useInternal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && projData != null) {
@@ -498,17 +529,18 @@ class CaptureService : Service() {
         audioRecord = record
         val chunker = AudioVadChunker(
             sampleRate = SAMPLE_RATE,
-            rmsThreshold = if (useInternal) 240.0 else 360.0,
-            minSpeechMs = 700,
-            silenceSplitMs = 600,
-            maxChunkMs = 5_500,
+            baseRmsThreshold = if (useInternal) 220.0 else 320.0,
+            minSpeechMs = 550,
+            silenceSplitMs = 500,
+            maxChunkMs = 4200,
             onChunk = { pcm -> submitGeminiChunk(pcm, useInternal) }
         )
 
         pumping.set(true)
         record.startRecording()
         audioPumpThread = Thread({
-            val buf = ByteArray(minBuf)
+            // Smaller 100ms reads give crisp VAD pause detection.
+            val buf = ByteArray(READ_FRAME_BYTES)
             try {
                 while (pumping.get() && !stopping.get()) {
                     val n = record.read(buf, 0, buf.size)
@@ -531,15 +563,29 @@ class CaptureService : Service() {
         val src = Languages.sourceById(AppPrefs.sourceLang(this))
         val dst = Languages.targetById(AppPrefs.targetLang(this))
         val audioTag = if (isInternal) AppPrefs.SOURCE_INTERNAL else AppPrefs.SOURCE_MIC
-
-        mainHandler.post {
-            if (!stopping.get()) updateStatus("听译中 · $model")
-        }
+        val seq = seqGen.incrementAndGet()
+        val capturedAt = System.currentTimeMillis()
+        val ctxSnapshot = synchronized(contextLock) { recentContext.toList() }
 
         translateExecutor.execute {
-            if (stopping.get()) return@execute
+            // Drop stale queued clips so captions stay glued to live audio.
+            if (stopping.get() || System.currentTimeMillis() - capturedAt > MAX_STALE_MS) {
+                return@execute
+            }
+            mainHandler.post {
+                if (!stopping.get()) updateStatus("听译中 · $model")
+            }
+
             val wav = GeminiAudioTranslator.pcm16ToWav(pcm, SAMPLE_RATE, 1)
-            val result = GeminiAudioTranslator.transcribeAndTranslate(wav, apiKey, model, src, dst)
+            val result = GeminiAudioTranslator.transcribeAndTranslate(
+                wavBytes = wav,
+                apiKey = apiKey,
+                model = model,
+                sourceLang = src,
+                targetLang = dst,
+                recentContext = ctxSnapshot
+            )
+
             mainHandler.post {
                 if (stopping.get()) return@post
                 if (result.error != null) {
@@ -559,26 +605,32 @@ class CaptureService : Service() {
                 updateStatus(runningText())
                 if (result.translated.isBlank()) return@post
 
-                if (AppPrefs.showOriginal(this) && result.original.isNotBlank()) {
-                    subOriginal.text = result.original
+                // Keep rolling context window fresh for subsequent clips.
+                synchronized(contextLock) {
+                    recentContext.addLast(result.original.ifBlank { "(audio)" } to result.translated)
+                    while (recentContext.size > 2) recentContext.removeFirst()
                 }
-                subTranslated.text = result.translated
+
+                // Never let an older slower response overwrite a newer subtitle.
+                if (seq >= lastDisplayedSeq) {
+                    lastDisplayedSeq = seq
+                    if (AppPrefs.showOriginal(this) && result.original.isNotBlank()) {
+                        subOriginal.text = result.original
+                    }
+                    subTranslated.text = result.translated
+                }
 
                 if (AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU) {
                     spawnDanmaku(result.translated)
                 }
-                translateExecutor.execute {
-                    runCatching {
-                        HistoryDb.get(this).insert(
-                            sourceLang = src.id,
-                            targetLang = dst.id,
-                            audioSource = audioTag,
-                            provider = model,
-                            originalText = result.original.ifBlank { "(音频直译)" },
-                            translatedText = result.translated
-                        )
-                    }
-                }
+                saveHistory(
+                    sourceLang = src.id,
+                    targetLang = dst.id,
+                    audioSource = audioTag,
+                    provider = model,
+                    original = result.original.ifBlank { "(音频直译)" },
+                    translated = result.translated
+                )
             }
         }
     }
@@ -614,7 +666,7 @@ class CaptureService : Service() {
                 SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(4096)
+            ).coerceAtLeast(READ_FRAME_BYTES * 2)
 
             val format = AudioFormat.Builder()
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -636,7 +688,7 @@ class CaptureService : Service() {
             pumping.set(true)
             record.startRecording()
             audioPumpThread = Thread({
-                val buf = ByteArray(minBuf)
+                val buf = ByteArray(READ_FRAME_BYTES)
                 try {
                     FileOutputStream(pair[1].fileDescriptor).use { out ->
                         while (pumping.get() && !stopping.get()) {
@@ -754,7 +806,7 @@ class CaptureService : Service() {
     private fun handleRecognizedText(text: String, isFinal: Boolean) {
         if (AppPrefs.showOriginal(this)) subOriginal.text = text
         val now = System.currentTimeMillis()
-        if (!isFinal && now - lastTranslateReqAt < 550L) return
+        if (!isFinal && now - lastTranslateReqAt < 500L) return
         lastTranslateReqAt = now
 
         val seq = seqGen.incrementAndGet()
@@ -767,7 +819,8 @@ class CaptureService : Service() {
             val res = Translator.translate(text, src, dst, prefProvider) ?: return@execute
             mainHandler.post {
                 if (stopping.get()) return@post
-                if (isFinal || seq == seqGen.get()) {
+                if (isFinal || seq >= lastDisplayedSeq) {
+                    lastDisplayedSeq = seq
                     subTranslated.text = res.text
                     updateStatus("${if (audioTag == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"} · ${res.providerUsed}")
                 }
@@ -776,18 +829,14 @@ class CaptureService : Service() {
                     if (AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU) {
                         spawnDanmaku(res.text)
                     }
-                    translateExecutor.execute {
-                        runCatching {
-                            HistoryDb.get(this).insert(
-                                sourceLang = src.id,
-                                targetLang = dst.id,
-                                audioSource = audioTag,
-                                provider = res.providerUsed,
-                                originalText = text,
-                                translatedText = res.text
-                            )
-                        }
-                    }
+                    saveHistory(
+                        sourceLang = src.id,
+                        targetLang = dst.id,
+                        audioSource = audioTag,
+                        provider = res.providerUsed,
+                        original = text,
+                        translated = res.text
+                    )
                 }
             }
         }
@@ -806,7 +855,7 @@ class CaptureService : Service() {
             this.text = text
             setTextColor(Color.WHITE)
             textSize = sizeSp
-            setShadowLayer(4f, 0f, 1.5f, Color.BLACK)
+            setShadowLayer(5f, 0f, 1.5f, Color.argb(220, 0, 0, 0))
             setSingleLine(true)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,

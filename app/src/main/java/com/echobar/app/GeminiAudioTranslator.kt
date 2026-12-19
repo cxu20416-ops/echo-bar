@@ -18,9 +18,17 @@ data class GeminiClipResult(
 
 /**
  * Direct audio -> transcript + translation via Gemini Flash REST API.
- * Single round-trip, zero intermediate ASR error, full Spanish & multilingual support.
+ * Includes a rolling context window for coherent movie/video subtitles,
+ * thinkingBudget=0 for minimum latency, and silence/noise filtering.
  */
 object GeminiAudioTranslator {
+
+    private val JUNK_RESPONSES = setOf(
+        "thank you for watching.",
+        "thanks for watching.",
+        "subtitles by",
+        "..."
+    )
 
     fun pcm16ToWav(pcm: ByteArray, sampleRate: Int = 16000, channels: Int = 1): ByteArray {
         val bitsPerSample = 16
@@ -31,8 +39,8 @@ object GeminiAudioTranslator {
             putInt(36 + pcm.size)
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
-            putInt(16) // PCM chunk size
-            putShort(1) // PCM format
+            putInt(16)
+            putShort(1)
             putShort(channels.toShort())
             putInt(sampleRate)
             putInt(byteRate)
@@ -53,7 +61,8 @@ object GeminiAudioTranslator {
         apiKey: String,
         model: String,
         sourceLang: LangOption,
-        targetLang: LangOption
+        targetLang: LangOption,
+        recentContext: List<Pair<String, String>> = emptyList()
     ): GeminiClipResult {
         val key = apiKey.trim()
         if (key.isEmpty()) {
@@ -63,19 +72,27 @@ object GeminiAudioTranslator {
         val srcHint = if (sourceLang.id == "auto") {
             "auto-detect the spoken language"
         } else {
-            "the spoken language is likely ${sourceLang.label}"
+            "the spoken language is ${sourceLang.label}"
         }
         val prompt = buildString {
-            append("You are a real-time movie subtitle interpreter. ")
-            append("Listen to this short audio clip ($srcHint). ")
-            append("Transcribe what is spoken accurately and translate it naturally into ${targetLang.label}. ")
-            append("If there is no intelligible speech (only silence, music, or noise), return {\"original\":\"\",\"translated\":\"\"}. ")
-            append("Return ONLY a JSON object with keys \"original\" and \"translated\".")
+            append("You are a concise, accurate real-time movie subtitle interpreter. ")
+            append("Listen to this clip ($srcHint). ")
+            append("Transcribe what is actually spoken and translate it naturally into concise ${targetLang.label} subtitles. ")
+            append("Keep slang, idioms, and names consistent with context. ")
+            if (recentContext.isNotEmpty()) {
+                append("Recent subtitles for continuity (do NOT repeat them):\n")
+                for ((orig, trans) in recentContext.takeLast(2)) {
+                    append("- ").append(orig.take(90)).append(" => ").append(trans.take(90)).append('\n')
+                }
+            }
+            append("If there is no clear speech (silence, music, SFX only), return {\"original\":\"\",\"translated\":\"\"}. ")
+            append("Output ONLY JSON: {\"original\":\"...\",\"translated\":\"...\"}.")
         }
 
         val audioB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
         val genCfg = JSONObject().apply {
             put("temperature", 0.1)
+            put("maxOutputTokens", 256)
             put("responseMimeType", "application/json")
             if (model.startsWith("gemini-2.5")) {
                 put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
@@ -107,9 +124,10 @@ object GeminiAudioTranslator {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
-            connectTimeout = 8_000
-            readTimeout = 15_000
+            connectTimeout = 7_000
+            readTimeout = 12_000
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("Connection", "keep-alive")
             setRequestProperty("x-goog-api-key", key)
         }
 
@@ -139,7 +157,7 @@ object GeminiAudioTranslator {
                 }
             }.trim()
 
-            parseJsonPair(rawText)
+            sanitizeResult(parseJsonPair(rawText))
         } catch (e: Exception) {
             GeminiClipResult("", "", e.message ?: "网络请求失败")
         } finally {
@@ -163,5 +181,17 @@ object GeminiAudioTranslator {
         } catch (_: Exception) {
             GeminiClipResult("", cleaned)
         }
+    }
+
+    private fun sanitizeResult(res: GeminiClipResult): GeminiClipResult {
+        val origLow = res.original.lowercase()
+        val transLow = res.translated.lowercase()
+        if (res.translated.isEmpty() || res.translated.length == 1 && !res.translated[0].isLetterOrDigit()) {
+            return GeminiClipResult("", "")
+        }
+        if (JUNK_RESPONSES.any { origLow.contains(it) || transLow == it }) {
+            return GeminiClipResult("", "")
+        }
+        return res
     }
 }

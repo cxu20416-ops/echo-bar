@@ -1,30 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_bg">#B82B21</color>
+    <color name="ic_launcher_bg">#0A84FF</color>
 
-    <color name="surface_bg">#161618</color>
-    <color name="surface_card">#25252A</color>
-    <color name="surface_card_bottom">#1E1E22</color>
-    <color name="surface_subtle">#2A2A30</color>
-    <color name="surface_button_top">#34343B</color>
-    <color name="surface_button_bottom">#25252B</color>
-    <color name="surface_danger">#382224</color>
-    <color name="surface_danger_bottom">#2B191B</color>
-    <color name="surface_chip">#32323A</color>
-    <color name="surface_selected">#352122</color>
+    <!-- Apple Liquid Glass (Dark): obsidian smoked glass -->
+    <color name="surface_bg">#0A0D14</color>
+    <color name="surface_card">#A61C2230</color>
+    <color name="surface_card_bottom">#8C151A26</color>
+    <color name="surface_subtle">#66262E40</color>
+    <color name="surface_button_top">#802B3345</color>
+    <color name="surface_button_bottom">#5C1F2636</color>
+    <color name="surface_danger">#593B1D20</color>
+    <color name="surface_danger_bottom">#422E1418</color>
+    <color name="surface_chip">#1FFFFFFF</color>
+    <color name="surface_selected">#240A84FF</color>
 
-    <color name="border_subtle">#3C3C44</color>
-    <color name="divider_line">#34343C</color>
+    <color name="border_subtle">#2BFFFFFF</color>
+    <color name="border_specular">#3DFFFFFF</color>
+    <color name="divider_line">#1CFFFFFF</color>
 
-    <color name="text_primary">#F2F0EC</color>
-    <color name="text_secondary">#C7C3BC</color>
-    <color name="text_muted">#949088</color>
-    <color name="text_hint">#6E6B65</color>
-    <color name="text_chip">#E5E2DC</color>
+    <color name="text_primary">#F5F7FA</color>
+    <color name="text_secondary">#C9D1DC</color>
+    <color name="text_muted">#8E99A8</color>
+    <color name="text_hint">#647082</color>
+    <color name="text_chip">#E5EAF2</color>
 
-    <color name="accent_primary">#E04A3F</color>
-    <color name="accent_start">#E65B50</color>
-    <color name="accent_end">#BA2E24</color>
-    <color name="accent_highlight">#F08B83</color>
-    <color name="accent_danger">#F2746B</color>
+    <!-- iOS Dark System Blue -->
+    <color name="accent_primary">#0A84FF</color>
+    <color name="accent_start">#339BFF</color>
+    <color name="accent_end">#006EE6</color>
+    <color name="accent_highlight">#7AC0FF</color>
+    <color name="accent_danger">#FF453A</color>
 </resources>
