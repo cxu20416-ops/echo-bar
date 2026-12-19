@@ -8,11 +8,16 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
@@ -29,6 +34,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var permissionRow: View
     private lateinit var tvOverlayTip: TextView
     private lateinit var rgAudioSource: RadioGroup
+    private lateinit var rbInternal: RadioButton
+    private lateinit var geminiConfigBox: View
+    private lateinit var freeProviderBox: View
+    private lateinit var etGeminiKey: EditText
 
     private val overlayLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -42,9 +51,10 @@ class MainActivity : AppCompatActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            == PackageManager.PERMISSION_GRANTED
-        ) {
+        val wantInternal = AppPrefs.audioSource(this) == AppPrefs.SOURCE_INTERNAL
+        val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (micOk || wantInternal) {
             continueStartCapture()
         } else {
             Toast.makeText(this, "需要录音权限才能进行语音识别", Toast.LENGTH_SHORT).show()
@@ -70,6 +80,10 @@ class MainActivity : AppCompatActivity() {
         permissionRow = findViewById(R.id.permissionRow)
         tvOverlayTip = findViewById(R.id.tvOverlayTip)
         rgAudioSource = findViewById(R.id.rgAudioSource)
+        rbInternal = findViewById(R.id.rbInternal)
+        geminiConfigBox = findViewById(R.id.geminiConfigBox)
+        freeProviderBox = findViewById(R.id.freeProviderBox)
+        etGeminiKey = findViewById(R.id.etGeminiKey)
 
         findViewById<Button>(R.id.btnOpenHistory).setOnClickListener {
             startActivity(Intent(this, HistoryActivity::class.java))
@@ -89,6 +103,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupAudioSource()
+        setupEngineAndGemini()
         setupLanguages()
         setupProviderAndStyle()
 
@@ -116,14 +131,73 @@ class MainActivity : AppCompatActivity() {
         rgAudioSource.check(if (current == AppPrefs.SOURCE_INTERNAL) R.id.rbInternal else R.id.rbMic)
         rgAudioSource.setOnCheckedChangeListener { _, checkedId ->
             val v = if (checkedId == R.id.rbInternal) AppPrefs.SOURCE_INTERNAL else AppPrefs.SOURCE_MIC
-            if (v == AppPrefs.SOURCE_INTERNAL && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(
-                    this,
-                    "免 Key 系统内录直灌语音识别需 Android 13+，当前系统建议使用麦克风模式",
-                    Toast.LENGTH_LONG
-                ).show()
+            val isGemini = AppPrefs.engineMode(this) == AppPrefs.ENGINE_GEMINI
+            val minInternal = if (isGemini) Build.VERSION_CODES.Q else Build.VERSION_CODES.TIRAMISU
+            if (v == AppPrefs.SOURCE_INTERNAL && Build.VERSION.SDK_INT < minInternal) {
+                val ver = if (isGemini) "Android 10+" else "Android 13+"
+                Toast.makeText(this, "当前模式系统内录需 $ver", Toast.LENGTH_LONG).show()
             }
             AppPrefs.setAudioSource(this, v)
+        }
+    }
+
+    private fun setupEngineAndGemini() {
+        val rgEngine = findViewById<RadioGroup>(R.id.rgEngineMode)
+        val isGemini = AppPrefs.engineMode(this) == AppPrefs.ENGINE_GEMINI
+        rgEngine.check(if (isGemini) R.id.rbEngineGemini else R.id.rbEngineFree)
+        syncEngineVisibility(isGemini)
+
+        rgEngine.setOnCheckedChangeListener { _, id ->
+            val mode = if (id == R.id.rbEngineGemini) AppPrefs.ENGINE_GEMINI else AppPrefs.ENGINE_FREE_SYSTEM
+            AppPrefs.setEngineMode(this, mode)
+            syncEngineVisibility(mode == AppPrefs.ENGINE_GEMINI)
+        }
+
+        etGeminiKey.setText(AppPrefs.geminiApiKey(this))
+        etGeminiKey.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                AppPrefs.setGeminiApiKey(this@MainActivity, s?.toString().orEmpty())
+            }
+        })
+
+        var keyVisible = false
+        val btnVis = findViewById<TextView>(R.id.btnToggleKeyVis)
+        btnVis.setOnClickListener {
+            keyVisible = !keyVisible
+            etGeminiKey.inputType = if (keyVisible) {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            etGeminiKey.setSelection(etGeminiKey.text?.length ?: 0)
+            btnVis.text = if (keyVisible) "隐藏" else "显示"
+        }
+
+        val modelSpinner = findViewById<Spinner>(R.id.spinnerGeminiModel)
+        modelSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            AppPrefs.GEMINI_MODELS
+        )
+        val idx = AppPrefs.GEMINI_MODELS.indexOf(AppPrefs.geminiModel(this)).coerceAtLeast(0)
+        modelSpinner.setSelection(idx)
+        modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                AppPrefs.setGeminiModel(this@MainActivity, AppPrefs.GEMINI_MODELS[position])
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+    }
+
+    private fun syncEngineVisibility(isGemini: Boolean) {
+        geminiConfigBox.visibility = if (isGemini) View.VISIBLE else View.GONE
+        freeProviderBox.visibility = if (isGemini) View.GONE else View.VISIBLE
+        rbInternal.text = if (isGemini) {
+            "系统内录（抓取应用/视频声音，Android 10+ 全兼容）"
+        } else {
+            "系统内录（抓取应用/视频声音，免 Key 需 Android 13+）"
         }
     }
 
@@ -217,6 +291,10 @@ class MainActivity : AppCompatActivity() {
             openOverlaySettings()
             return
         }
+        if (AppPrefs.engineMode(this) == AppPrefs.ENGINE_GEMINI && AppPrefs.geminiApiKey(this).isBlank()) {
+            Toast.makeText(this, "请先填写 Gemini API Key", Toast.LENGTH_LONG).show()
+            return
+        }
         val missing = mutableListOf<String>()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -237,8 +315,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun continueStartCapture() {
+        val isGemini = AppPrefs.engineMode(this) == AppPrefs.ENGINE_GEMINI
+        val minInternal = if (isGemini) Build.VERSION_CODES.Q else Build.VERSION_CODES.TIRAMISU
         val wantInternal = AppPrefs.audioSource(this) == AppPrefs.SOURCE_INTERNAL &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            Build.VERSION.SDK_INT >= minInternal
         if (wantInternal) {
             val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projectionLauncher.launch(mpm.createScreenCaptureIntent())

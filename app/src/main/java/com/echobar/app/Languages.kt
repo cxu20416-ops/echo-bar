@@ -23,6 +23,7 @@ object Languages {
 
     val TARGET_OPTIONS = listOf(
         LangOption("zh-CN", "简体中文", "zh-CN", "zh-Hans", "zh-CN"),
+        LangOption("es", "西班牙语 (Español)", "es-ES", "es", "es"),
         LangOption("en", "英语 (English)", "en-US", "en", "en"),
         LangOption("ja", "日语 (日本語)", "ja-JP", "ja", "ja"),
         LangOption("ko", "韩语 (한국어)", "ko-KR", "ko", "ko"),

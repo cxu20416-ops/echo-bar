@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: EchoBar v1.0.0 (#${{ github.run_number }})
+          tag_name: v1.1.0-${{ github.run_number }}
+          name: EchoBar v1.1.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.0.0：免 Key 实时音视频翻译字幕与弹幕（Bing/Google 自动互备、系统内录/麦克风双音源、多语言选择、SQLite 翻译历史与 TXT/SRT 导出）。
+          body: 声幕（EchoBar）v1.1.0：新增 Gemini Flash 音频直听直翻（一步转写+地道翻译，完美支持西语与 Android 10+ 真·系统内录 + 麦克风双模式 + 智能 VAD 断句），目标语言新增西班牙语。

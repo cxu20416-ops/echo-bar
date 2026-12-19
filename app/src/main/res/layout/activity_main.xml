@@ -34,7 +34,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="免 Key · Bing / Google 双引擎互备"
+                    android:text="免 Key / Gemini Flash · 系统内录 + 麦克风"
                     android:textColor="@color/text_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -193,15 +193,110 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="语言与翻译引擎"
+                android:text="识别与翻译引擎"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <RadioGroup
+                android:id="@+id/rgEngineMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbEngineFree"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="@color/accent_primary"
+                    android:text="免 Key（系统识别 + Bing / Google）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <RadioButton
+                    android:id="@+id/rbEngineGemini"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="@color/accent_primary"
+                    android:text="Gemini Flash（音频直听直翻，西语推荐）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:id="@+id/geminiConfigBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:background="@drawable/bg_tip"
+                android:orientation="vertical"
+                android:padding="10dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Gemini API Key（仅存本机，可去 aistudio.google.com 免费获取）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etGeminiKey"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button"
+                        android:hint="粘贴 AIza... API Key"
+                        android:importantForAutofill="no"
+                        android:inputType="textPassword"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_hint"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:id="@+id/btnToggleKeyVis"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_button"
+                        android:gravity="center"
+                        android:paddingHorizontal="10dp"
+                        android:text="显示"
+                        android:textColor="@color/text_primary"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="模型"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <Spinner
+                    android:id="@+id/spinnerGeminiModel"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/bg_button"
+                    android:paddingHorizontal="8dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
                 android:text="源语言（听到的语言）"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
@@ -230,41 +325,48 @@
                 android:background="@drawable/bg_button"
                 android:paddingHorizontal="8dp" />
 
-            <TextView
+            <LinearLayout
+                android:id="@+id/freeProviderBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="默认翻译器（失败自动切换另一个）"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
+                android:orientation="vertical">
 
-            <RadioGroup
-                android:id="@+id/rgProvider"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/rbBing"
-                    android:layout_width="0dp"
+                <TextView
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:buttonTint="@color/accent_primary"
-                    android:text="Bing 翻译（推荐）"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12.5sp" />
+                    android:text="默认翻译器（失败自动切换另一个）"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp" />
 
-                <RadioButton
-                    android:id="@+id/rbGoogle"
-                    android:layout_width="0dp"
+                <RadioGroup
+                    android:id="@+id/rgProvider"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:buttonTint="@color/accent_primary"
-                    android:text="Google 翻译"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12.5sp" />
-            </RadioGroup>
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rbBing"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:buttonTint="@color/accent_primary"
+                        android:text="Bing 翻译（推荐）"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+
+                    <RadioButton
+                        android:id="@+id/rbGoogle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:buttonTint="@color/accent_primary"
+                        android:text="Google 翻译"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+                </RadioGroup>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Display style card -->

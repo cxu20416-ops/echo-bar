@@ -5,6 +5,9 @@ import android.content.Context
 object AppPrefs {
     private const val PREF = "echobar_prefs"
 
+    const val ENGINE_FREE_SYSTEM = "free_system"
+    const val ENGINE_GEMINI = "gemini"
+
     const val SOURCE_INTERNAL = "internal"
     const val SOURCE_MIC = "mic"
 
@@ -18,10 +21,25 @@ object AppPrefs {
     const val SIZE_MEDIUM = 1
     const val SIZE_LARGE = 2
 
+    val GEMINI_MODELS = listOf(
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash"
+    )
+
     private fun sp(context: Context) =
         context.applicationContext.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
-    fun sourceLang(context: Context): String = sp(context).getString("source_lang", "en") ?: "en"
+    fun engineMode(context: Context): String = sp(context).getString("engine_mode", ENGINE_FREE_SYSTEM) ?: ENGINE_FREE_SYSTEM
+    fun setEngineMode(context: Context, v: String) = sp(context).edit().putString("engine_mode", v).apply()
+
+    fun geminiApiKey(context: Context): String = sp(context).getString("gemini_api_key", "") ?: ""
+    fun setGeminiApiKey(context: Context, v: String) = sp(context).edit().putString("gemini_api_key", v.trim()).apply()
+
+    fun geminiModel(context: Context): String = sp(context).getString("gemini_model", GEMINI_MODELS[0]) ?: GEMINI_MODELS[0]
+    fun setGeminiModel(context: Context, v: String) = sp(context).edit().putString("gemini_model", v).apply()
+
+    fun sourceLang(context: Context): String = sp(context).getString("source_lang", "es") ?: "es"
     fun setSourceLang(context: Context, v: String) = sp(context).edit().putString("source_lang", v).apply()
 
     fun targetLang(context: Context): String = sp(context).getString("target_lang", "zh-CN") ?: "zh-CN"

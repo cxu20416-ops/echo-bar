@@ -20,6 +20,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -96,17 +97,21 @@ class CaptureService : Service() {
     private val pumping = AtomicBoolean(false)
     private val stopping = AtomicBoolean(false)
 
+    private var activeEngine: String = AppPrefs.ENGINE_FREE_SYSTEM
     private var activeAudioSource: String = AppPrefs.SOURCE_MIC
     private var lastPartialText: String = ""
     private var lastFinalSaved: String = ""
     private var lastTranslateReqAt: Long = 0L
+    private var geminiErrorCount: Int = 0
     private val seqGen = AtomicInteger(0)
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val translateExecutor = Executors.newSingleThreadExecutor()
 
     private val restartRunnable = Runnable {
-        if (!stopping.get()) startListeningSession()
+        if (!stopping.get() && activeEngine == AppPrefs.ENGINE_FREE_SYSTEM) {
+            startListeningSession()
+        }
     }
 
     override fun onCreate() {
@@ -135,15 +140,17 @@ class CaptureService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            Toast.makeText(this, "请先授予录音权限", Toast.LENGTH_SHORT).show()
+
+        activeEngine = AppPrefs.engineMode(this)
+        activeAudioSource = AppPrefs.audioSource(this)
+        geminiErrorCount = 0
+
+        if (activeEngine == AppPrefs.ENGINE_GEMINI && AppPrefs.geminiApiKey(this).isBlank()) {
+            Toast.makeText(this, "请先在主界面填写 Gemini API Key", Toast.LENGTH_LONG).show()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        activeAudioSource = AppPrefs.audioSource(this)
         val projCode = intent?.getIntExtra(EXTRA_PROJECTION_CODE, Activity.RESULT_CANCELED)
             ?: Activity.RESULT_CANCELED
         val projData = intent?.let {
@@ -160,20 +167,32 @@ class CaptureService : Service() {
             Toast.makeText(this, "未获得内录授权，已切换为麦克风模式", Toast.LENGTH_SHORT).show()
         }
 
+        if (activeAudioSource == AppPrefs.SOURCE_MIC &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            Toast.makeText(this, "请先授予录音权限", Toast.LENGTH_SHORT).show()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         startForegroundCompat(wantInternal)
         applyOverlayModeAndStyle()
 
-        if (wantInternal) {
+        if (activeEngine == AppPrefs.ENGINE_GEMINI) {
+            // Gemini mode uses direct PCM16 + VAD chunking for BOTH internal (API 29+) and mic (API 23+).
+            startGeminiPipeline(wantInternal, projCode, projData)
+        } else if (wantInternal) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 Toast.makeText(
                     this,
-                    "免 Key 系统内录直灌语音识别需 Android 13+，当前已改为麦克风收音",
+                    "免 Key 系统内录直灌需 Android 13+，当前已改为麦克风（或切换 Gemini 模式支持 Android 10+ 内录）",
                     Toast.LENGTH_LONG
                 ).show()
                 activeAudioSource = AppPrefs.SOURCE_MIC
                 startListeningSession()
             } else {
-                setupInternalCapture(projCode, projData!!)
+                setupFreeInternalCapture(projCode, projData!!)
             }
         } else {
             startListeningSession()
@@ -200,8 +219,12 @@ class CaptureService : Service() {
         val src = Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' ')
         val dst = Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' ')
         val mode = if (activeAudioSource == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"
-        val prov = if (AppPrefs.provider(this) == AppPrefs.PROVIDER_GOOGLE) "Google" else "Bing"
-        return "$mode · $src→$dst · $prov"
+        val eng = if (activeEngine == AppPrefs.ENGINE_GEMINI) {
+            AppPrefs.geminiModel(this)
+        } else {
+            if (AppPrefs.provider(this) == AppPrefs.PROVIDER_GOOGLE) "Google" else "Bing"
+        }
+        return "$mode · $src→$dst · $eng"
     }
 
     private fun updateStatus(msg: String) {
@@ -275,7 +298,6 @@ class CaptureService : Service() {
         val inflater = LayoutInflater.from(this)
         val dm = resources.displayMetrics
 
-        // Movie subtitle bar
         subtitleView = inflater.inflate(R.layout.overlay_subtitle, null)
         subStatus = subtitleView.findViewById(R.id.subStatus)
         subOriginal = subtitleView.findViewById(R.id.subOriginal)
@@ -326,7 +348,6 @@ class CaptureService : Service() {
         }
         subtitleView.findViewById<View>(R.id.btnSubStop).setOnClickListener { stopSelf() }
 
-        // Danmaku lane overlay (touch pass-through)
         danmakuView = inflater.inflate(R.layout.overlay_danmaku, null) as FrameLayout
         danmakuParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -414,8 +435,159 @@ class CaptureService : Service() {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Gemini Flash direct audio pipeline (internal API 29+ or mic API 23+)
+    // -------------------------------------------------------------------------
     @SuppressLint("MissingPermission")
-    private fun setupInternalCapture(resultCode: Int, data: Intent) {
+    private fun startGeminiPipeline(useInternal: Boolean, projCode: Int, projData: Intent?) {
+        val minBuf = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(4096)
+
+        val record = try {
+            if (useInternal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && projData != null) {
+                val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                val projection = mpm.getMediaProjection(projCode, projData)
+                    ?: error("无法获取系统内录句柄")
+                mediaProjection = projection
+                projection.registerCallback(object : MediaProjection.Callback() {
+                    override fun onStop() {
+                        if (!stopping.get()) stopSelf()
+                    }
+                }, mainHandler)
+
+                val cfg = AudioPlaybackCaptureConfiguration.Builder(projection)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                    .build()
+                val fmt = AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(SAMPLE_RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                    .build()
+                AudioRecord.Builder()
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(minBuf * 2)
+                    .setAudioPlaybackCaptureConfig(cfg)
+                    .build()
+            } else {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf * 2
+                )
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "录音/内录初始化失败：${e.message}", Toast.LENGTH_LONG).show()
+            stopSelf()
+            return
+        }
+
+        if (record.state != AudioRecord.STATE_INITIALIZED) {
+            record.release()
+            Toast.makeText(this, "音频采集器初始化失败", Toast.LENGTH_LONG).show()
+            stopSelf()
+            return
+        }
+
+        audioRecord = record
+        val chunker = AudioVadChunker(
+            sampleRate = SAMPLE_RATE,
+            rmsThreshold = if (useInternal) 240.0 else 360.0,
+            minSpeechMs = 700,
+            silenceSplitMs = 600,
+            maxChunkMs = 5_500,
+            onChunk = { pcm -> submitGeminiChunk(pcm, useInternal) }
+        )
+
+        pumping.set(true)
+        record.startRecording()
+        audioPumpThread = Thread({
+            val buf = ByteArray(minBuf)
+            try {
+                while (pumping.get() && !stopping.get()) {
+                    val n = record.read(buf, 0, buf.size)
+                    if (n > 0) chunker.feed(buf, n)
+                }
+                chunker.flush()
+            } catch (_: Exception) {
+                // Stopped cleanly.
+            }
+        }, "EchoBar-GeminiPcm").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun submitGeminiChunk(pcm: ByteArray, isInternal: Boolean) {
+        if (stopping.get()) return
+        val apiKey = AppPrefs.geminiApiKey(this)
+        val model = AppPrefs.geminiModel(this)
+        val src = Languages.sourceById(AppPrefs.sourceLang(this))
+        val dst = Languages.targetById(AppPrefs.targetLang(this))
+        val audioTag = if (isInternal) AppPrefs.SOURCE_INTERNAL else AppPrefs.SOURCE_MIC
+
+        mainHandler.post {
+            if (!stopping.get()) updateStatus("听译中 · $model")
+        }
+
+        translateExecutor.execute {
+            if (stopping.get()) return@execute
+            val wav = GeminiAudioTranslator.pcm16ToWav(pcm, SAMPLE_RATE, 1)
+            val result = GeminiAudioTranslator.transcribeAndTranslate(wav, apiKey, model, src, dst)
+            mainHandler.post {
+                if (stopping.get()) return@post
+                if (result.error != null) {
+                    geminiErrorCount += 1
+                    updateStatus("出错：${result.error.take(28)}")
+                    if (geminiErrorCount == 1) {
+                        Toast.makeText(this, "Gemini 调用失败：${result.error}", Toast.LENGTH_LONG).show()
+                    }
+                    if (geminiErrorCount >= 4) {
+                        Toast.makeText(this, "连续出错已自动停止，请检查 Key 或网络", Toast.LENGTH_LONG).show()
+                        stopSelf()
+                    }
+                    return@post
+                }
+
+                geminiErrorCount = 0
+                updateStatus(runningText())
+                if (result.translated.isBlank()) return@post
+
+                if (AppPrefs.showOriginal(this) && result.original.isNotBlank()) {
+                    subOriginal.text = result.original
+                }
+                subTranslated.text = result.translated
+
+                if (AppPrefs.displayMode(this) == AppPrefs.MODE_DANMAKU) {
+                    spawnDanmaku(result.translated)
+                }
+                translateExecutor.execute {
+                    runCatching {
+                        HistoryDb.get(this).insert(
+                            sourceLang = src.id,
+                            targetLang = dst.id,
+                            audioSource = audioTag,
+                            provider = model,
+                            originalText = result.original.ifBlank { "(音频直译)" },
+                            translatedText = result.translated
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Free system SpeechRecognizer pipeline (mic API 23+ / internal API 33+)
+    // -------------------------------------------------------------------------
+    @SuppressLint("MissingPermission")
+    private fun setupFreeInternalCapture(resultCode: Int, data: Intent) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
             val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -473,7 +645,7 @@ class CaptureService : Service() {
                         }
                     }
                 } catch (_: Exception) {
-                    // Pipe closed on stop/restart.
+                    // Pipe closed.
                 }
             }, "EchoBar-AudioPump").apply {
                 isDaemon = true
@@ -502,10 +674,7 @@ class CaptureService : Service() {
             val sr = SpeechRecognizer.createSpeechRecognizer(this)
             speechRecognizer = sr
             sr.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {
-                    updateStatus(runningText())
-                }
-
+                override fun onReadyForSpeech(params: Bundle?) = updateStatus(runningText())
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -513,7 +682,6 @@ class CaptureService : Service() {
 
                 override fun onError(error: Int) {
                     if (stopping.get()) return
-                    // Quick retry on benign timeout/no-match errors.
                     val delay = when (error) {
                         SpeechRecognizer.ERROR_NO_MATCH,
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 250L
@@ -544,7 +712,6 @@ class CaptureService : Service() {
                     if (text.isNotEmpty()) {
                         handleRecognizedText(text, isFinal = true)
                     } else if (lastPartialText.isNotEmpty()) {
-                        // Some OEM engines deliver final text only via partial results.
                         handleRecognizedText(lastPartialText, isFinal = true)
                     }
                     lastPartialText = ""
@@ -585,9 +752,7 @@ class CaptureService : Service() {
     }
 
     private fun handleRecognizedText(text: String, isFinal: Boolean) {
-        if (AppPrefs.showOriginal(this)) {
-            subOriginal.text = text
-        }
+        if (AppPrefs.showOriginal(this)) subOriginal.text = text
         val now = System.currentTimeMillis()
         if (!isFinal && now - lastTranslateReqAt < 550L) return
         lastTranslateReqAt = now
@@ -604,9 +769,7 @@ class CaptureService : Service() {
                 if (stopping.get()) return@post
                 if (isFinal || seq == seqGen.get()) {
                     subTranslated.text = res.text
-                    updateStatus(
-                        "${if (audioTag == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"} · ${res.providerUsed}"
-                    )
+                    updateStatus("${if (audioTag == AppPrefs.SOURCE_INTERNAL) "内录" else "麦克风"} · ${res.providerUsed}")
                 }
                 if (isFinal && text != lastFinalSaved) {
                     lastFinalSaved = text
@@ -645,13 +808,12 @@ class CaptureService : Service() {
             textSize = sizeSp
             setShadowLayer(4f, 0f, 1.5f, Color.BLACK)
             setSingleLine(true)
-            val lp = FrameLayout.LayoutParams(
+            layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 topMargin = ((lane * 44 + 8) * dm.density).toInt()
             }
-            layoutParams = lp
         }
         danmakuView.addView(tv)
         tv.measure(
@@ -661,7 +823,7 @@ class CaptureService : Service() {
         val screenW = dm.widthPixels.toFloat()
         val endX = -tv.measuredWidth.toFloat() - 60f
         tv.translationX = screenW
-        val anim = ObjectAnimator.ofFloat(tv, "translationX", screenW, endX).apply {
+        ObjectAnimator.ofFloat(tv, "translationX", screenW, endX).apply {
             duration = (5_500L + (text.length * 90L).coerceAtMost(3_500L))
             interpolator = LinearInterpolator()
             addListener(object : AnimatorListenerAdapter() {
@@ -669,8 +831,8 @@ class CaptureService : Service() {
                     danmakuView.removeView(tv)
                 }
             })
+            start()
         }
-        anim.start()
     }
 
     private fun stopAudioAndSpeech() {
