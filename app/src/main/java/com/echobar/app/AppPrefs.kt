@@ -26,9 +26,9 @@ object AppPrefs {
     const val STYLE_FORMAL = "formal"
 
     val GEMINI_MODELS = listOf(
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-2.0-flash"
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash"
     )
 
     private fun sp(context: Context) =
@@ -42,6 +42,17 @@ object AppPrefs {
 
     fun geminiModel(context: Context): String = sp(context).getString("gemini_model", GEMINI_MODELS[0]) ?: GEMINI_MODELS[0]
     fun setGeminiModel(context: Context, v: String) = sp(context).edit().putString("gemini_model", v).apply()
+
+    fun cachedGeminiModels(context: Context): List<String> {
+        val raw = sp(context).getString("gemini_cached_models", null)
+        val parsed = raw?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        return if (parsed.isNotEmpty()) parsed else GEMINI_MODELS
+    }
+
+    fun setCachedGeminiModels(context: Context, models: List<String>) {
+        if (models.isEmpty()) return
+        sp(context).edit().putString("gemini_cached_models", models.joinToString(",")).apply()
+    }
 
     fun sourceLang(context: Context): String = sp(context).getString("source_lang", "es") ?: "es"
     fun setSourceLang(context: Context, v: String) = sp(context).edit().putString("source_lang", v).apply()

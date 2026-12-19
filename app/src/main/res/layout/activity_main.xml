@@ -2,7 +2,8 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_liquid_canvas">
+    android:background="@drawable/bg_liquid_canvas"
+    android:fitsSystemWindows="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -285,13 +286,43 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
-                <Spinner
-                    android:id="@+id/spinnerGeminiModel"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:background="@drawable/bg_button"
-                    android:paddingHorizontal="8dp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Spinner
+                        android:id="@+id/spinnerGeminiModel"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_button"
+                        android:paddingHorizontal="8dp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/btnTestGemini"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_button"
+                        android:paddingHorizontal="12dp"
+                        android:text="拉取并测试"
+                        android:textAllCaps="false"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvGeminiStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="提示：填好 Key 后点「拉取并测试」，会自动获取你账号当前可用的最新 Flash 模型。"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp" />
 
                 <TextView
                     android:layout_width="match_parent"

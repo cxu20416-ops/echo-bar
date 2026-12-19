@@ -114,9 +114,6 @@ object GeminiAudioTranslator {
             put("temperature", 0.1)
             put("maxOutputTokens", 256)
             put("responseMimeType", "application/json")
-            if (model.startsWith("gemini-2.5")) {
-                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-            }
         }
         val payload = JSONObject().apply {
             put(
@@ -216,9 +213,6 @@ object GeminiAudioTranslator {
         val genCfg = JSONObject().apply {
             put("temperature", 0.3)
             put("maxOutputTokens", 1024)
-            if (model.startsWith("gemini-2.5")) {
-                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-            }
         }
         val payload = JSONObject().apply {
             put(
@@ -270,6 +264,104 @@ object GeminiAudioTranslator {
             if (text.isEmpty()) "" to "未返回总结内容" else text to null
         } catch (e: Exception) {
             "" to (e.message ?: "网络请求失败")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Fetch live generateContent-capable Flash models for the user's API key.
+     * Returns Pair(models, errorMessage).
+     */
+    fun fetchAvailableFlashModels(apiKey: String): Pair<List<String>, String?> {
+        val key = apiKey.trim()
+        if (key.isEmpty()) return emptyList<String>() to "请先填写 API Key"
+        val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 10_000
+            setRequestProperty("x-goog-api-key", key)
+        }
+        return try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val msg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+                return emptyList<String>() to msg
+            }
+            val arr = JSONObject(body).optJSONArray("models") ?: return emptyList<String>() to "模型列表为空"
+            val result = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val m = arr.optJSONObject(i) ?: continue
+                val fullName = m.optString("name", "")
+                val id = fullName.removePrefix("models/")
+                val lower = id.lowercase()
+                val methods = m.optJSONArray("supportedGenerationMethods")
+                var canGen = false
+                if (methods != null) {
+                    for (j in 0 until methods.length()) {
+                        if (methods.optString(j) == "generateContent") {
+                            canGen = true
+                            break
+                        }
+                    }
+                }
+                val excluded = listOf("image", "tts", "embedding", "live", "native-audio", "thinking", "exp")
+                if (canGen && lower.startsWith("gemini-") && lower.contains("flash") && excluded.none { lower.contains(it) }) {
+                    result.add(id)
+                }
+            }
+            result.sortByDescending { it }
+            if (result.isEmpty()) emptyList<String>() to "未找到可用的 Flash 模型" else result to null
+        } catch (e: Exception) {
+            emptyList<String>() to (e.message ?: "网络连接失败")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Send a tiny ping to verify the key, network, and selected model work end-to-end. */
+    fun testConnection(apiKey: String, model: String): String? {
+        val key = apiKey.trim()
+        if (key.isEmpty()) return "请先填写 API Key"
+        val payload = JSONObject().put(
+            "contents",
+            JSONArray().put(
+                JSONObject().put(
+                    "parts",
+                    JSONArray().put(JSONObject().put("text", "Reply OK"))
+                )
+            )
+        ).put("generationConfig", JSONObject().put("maxOutputTokens", 8))
+
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 8_000
+            readTimeout = 12_000
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("x-goog-api-key", key)
+        }
+        return try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                it.write(payload.toString())
+            }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                null
+            } else {
+                val body = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val msg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+                "HTTP $code: $msg"
+            }
+        } catch (e: Exception) {
+            e.message ?: "网络连接失败"
         } finally {
             conn.disconnect()
         }

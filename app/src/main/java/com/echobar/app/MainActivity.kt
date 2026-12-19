@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -38,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var geminiConfigBox: View
     private lateinit var freeProviderBox: View
     private lateinit var etGeminiKey: EditText
+    private val testExecutor = Executors.newSingleThreadExecutor()
 
     private val overlayLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -123,6 +125,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         CaptureService.statusListener = null
+        testExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -176,18 +179,69 @@ class MainActivity : AppCompatActivity() {
         }
 
         val modelSpinner = findViewById<Spinner>(R.id.spinnerGeminiModel)
-        modelSpinner.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            AppPrefs.GEMINI_MODELS
-        )
-        val idx = AppPrefs.GEMINI_MODELS.indexOf(AppPrefs.geminiModel(this)).coerceAtLeast(0)
-        modelSpinner.setSelection(idx)
+        var modelList = AppPrefs.cachedGeminiModels(this)
+        fun bindModels(list: List<String>, prefer: String) {
+            modelList = list
+            modelSpinner.adapter = ArrayAdapter(
+                this,
+                android.R.layout.simple_spinner_dropdown_item,
+                list
+            )
+            val pos = list.indexOf(prefer).coerceAtLeast(0)
+            modelSpinner.setSelection(pos)
+            AppPrefs.setGeminiModel(this, list[pos])
+        }
+        bindModels(modelList, AppPrefs.geminiModel(this))
         modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                AppPrefs.setGeminiModel(this@MainActivity, AppPrefs.GEMINI_MODELS[position])
+                modelList.getOrNull(position)?.let { AppPrefs.setGeminiModel(this@MainActivity, it) }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+
+        val btnTest = findViewById<Button>(R.id.btnTestGemini)
+        val tvTestStatus = findViewById<TextView>(R.id.tvGeminiStatus)
+        btnTest.setOnClickListener {
+            val key = etGeminiKey.text?.toString()?.trim().orEmpty()
+            if (key.isEmpty()) {
+                tvTestStatus.text = "失败：请先粘贴 Gemini API Key"
+                return@setOnClickListener
+            }
+            AppPrefs.setGeminiApiKey(this, key)
+            btnTest.isEnabled = false
+            btnTest.text = "测试中..."
+            tvTestStatus.text = "正在拉取你账号可用的 Flash 模型..."
+
+            testExecutor.execute {
+                val (models, listErr) = GeminiAudioTranslator.fetchAvailableFlashModels(key)
+                if (listErr != null || models.isEmpty()) {
+                    val curModel = AppPrefs.geminiModel(this)
+                    val pingErr = GeminiAudioTranslator.testConnection(key, curModel)
+                    runOnUiThread {
+                        btnTest.isEnabled = true
+                        btnTest.text = "拉取并测试"
+                        tvTestStatus.text = if (pingErr == null) {
+                            "连接正常（当前模型：$curModel）"
+                        } else {
+                            "失败：$pingErr（列表错误：${listErr ?: "无"}）"
+                        }
+                    }
+                    return@execute
+                }
+                val chosen = models.firstOrNull { it.contains("flash-lite") } ?: models.first()
+                val pingErr = GeminiAudioTranslator.testConnection(key, chosen)
+                runOnUiThread {
+                    btnTest.isEnabled = true
+                    btnTest.text = "拉取并测试"
+                    AppPrefs.setCachedGeminiModels(this, models)
+                    bindModels(models, chosen)
+                    tvTestStatus.text = if (pingErr == null) {
+                        "连接成功！已拉取 ${models.size} 个模型，当前已选：$chosen"
+                    } else {
+                        "已拉取 ${models.size} 个模型，但测试 $chosen 失败：$pingErr"
+                    }
+                }
+            }
         }
 
         val rgStyle = findViewById<RadioGroup>(R.id.rgTranslateStyle)

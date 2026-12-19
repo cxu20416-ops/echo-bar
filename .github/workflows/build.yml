@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.0-${{ github.run_number }}
-          name: EchoBar v1.4.0 (#${{ github.run_number }})
+          tag_name: v1.4.1-${{ github.run_number }}
+          name: EchoBar v1.4.1 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.4.0：优化口语连续/停顿智能分句（气口软切点 + 160ms 边界重叠 + 680ms 句末判定防劈句），翻译历史新增 Gemini AI 总结（核心要点 / 高频表达生词 / 一句话回顾，支持复制与分享）。
+          body: 声幕（EchoBar）v1.4.1：修复旧参数 thinkingBudget 导致的 Gemini HTTP 400 调用失败，新增「拉取并测试」按钮自动获取账号最新可用 Flash 模型并回显详细报错，同时修复平板顶部状态栏重叠。
