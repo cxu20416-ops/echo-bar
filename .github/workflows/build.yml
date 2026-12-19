@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0-${{ github.run_number }}
-          name: EchoBar v1.3.0 (#${{ github.run_number }})
+          tag_name: v1.4.0-${{ github.run_number }}
+          name: EchoBar v1.4.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 声幕（EchoBar）v1.3.0：12 种常用语言专属声学/语法优化（新增粤语/葡语/意语），中文目标自动启用「信达雅」字幕级翻译规则，新增「自然字幕 / 影视口语 / 书面精准」风格切换、3 句滚动上下文与中文标点去噪。
+          body: 声幕（EchoBar）v1.4.0：优化口语连续/停顿智能分句（气口软切点 + 160ms 边界重叠 + 680ms 句末判定防劈句），翻译历史新增 Gemini AI 总结（核心要点 / 高频表达生词 / 一句话回顾，支持复制与分享）。

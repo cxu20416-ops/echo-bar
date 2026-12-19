@@ -104,6 +104,7 @@ object GeminiAudioTranslator {
                     append("- ").append(orig.take(90)).append(" => ").append(trans.take(90)).append('\n')
                 }
             }
+            append("If a sentence continues across the boundary of the recent context, output only the newly spoken part naturally without repeating the previous subtitle. ")
             append("If there is no clear speech (silence, music, SFX only), return {\"original\":\"\",\"translated\":\"\"}. ")
             append("Output ONLY JSON: {\"original\":\"...\",\"translated\":\"...\"}.")
         }
@@ -179,6 +180,96 @@ object GeminiAudioTranslator {
             sanitizeResult(parseJsonPair(rawText))
         } catch (e: Exception) {
             GeminiClipResult("", "", e.message ?: "网络请求失败")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /**
+     * Generate structured Chinese study notes / summary from recent history records.
+     * Returns Pair(summaryText, errorMessage).
+     */
+    fun summarizeHistory(
+        records: List<HistoryRecord>,
+        apiKey: String,
+        model: String
+    ): Pair<String, String?> {
+        val key = apiKey.trim()
+        if (key.isEmpty()) return "" to "请先在主界面填写 Gemini API Key"
+        if (records.isEmpty()) return "" to "当前没有可总结的记录"
+
+        val ordered = records.take(120).asReversed()
+        val transcript = buildString {
+            for (r in ordered) {
+                append(r.originalText).append(" -> ").append(r.translatedText).append('\n')
+            }
+        }
+        val prompt = buildString {
+            append("请把下面这段实时翻译字幕整理成精炼清晰的中文学习笔记，按以下 3 个板块输出（不要多余客套，使用纯文本排版）：\n")
+            append("【核心要点】\n- 提炼 3～5 条最关键的信息或观点\n\n")
+            append("【高频表达 / 生词短语】\n- 列出 4～8 个值得记的原文表达（西/英/日/韩等）+ 地道中文释义\n\n")
+            append("【一句话回顾】\n用 1～2 句连贯中文概括整体内容\n\n")
+            append("字幕记录：\n")
+            append(transcript.take(14_000))
+        }
+
+        val genCfg = JSONObject().apply {
+            put("temperature", 0.3)
+            put("maxOutputTokens", 1024)
+            if (model.startsWith("gemini-2.5")) {
+                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            }
+        }
+        val payload = JSONObject().apply {
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().put(
+                        "parts",
+                        JSONArray().put(JSONObject().put("text", prompt))
+                    )
+                )
+            )
+            put("generationConfig", genCfg)
+        }
+
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 25_000
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            setRequestProperty("x-goog-api-key", key)
+        }
+
+        return try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use {
+                it.write(payload.toString())
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val errMsg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message")
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+                return "" to errMsg
+            }
+            val root = JSONObject(body)
+            val parts = root.optJSONArray("candidates")
+                ?.optJSONObject(0)
+                ?.optJSONObject("content")
+                ?.optJSONArray("parts")
+                ?: return "" to "未返回总结内容"
+            val text = buildString {
+                for (i in 0 until parts.length()) {
+                    append(parts.optJSONObject(i)?.optString("text").orEmpty())
+                }
+            }.trim()
+            if (text.isEmpty()) "" to "未返回总结内容" else text to null
+        } catch (e: Exception) {
+            "" to (e.message ?: "网络请求失败")
         } finally {
             conn.disconnect()
         }

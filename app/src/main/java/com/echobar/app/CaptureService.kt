@@ -530,9 +530,10 @@ class CaptureService : Service() {
         val chunker = AudioVadChunker(
             sampleRate = SAMPLE_RATE,
             baseRmsThreshold = if (useInternal) 220.0 else 320.0,
-            minSpeechMs = 550,
-            silenceSplitMs = 500,
-            maxChunkMs = 4200,
+            minSpeechMs = 750,
+            silenceSplitMs = 680,
+            softMaxMs = 3600,
+            hardMaxMs = 5200,
             onChunk = { pcm -> submitGeminiChunk(pcm, useInternal) }
         )
 

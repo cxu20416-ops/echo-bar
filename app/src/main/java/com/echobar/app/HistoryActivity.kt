@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -43,6 +44,7 @@ class HistoryActivity : AppCompatActivity() {
         etSearch = findViewById(R.id.etSearch)
 
         findViewById<Button>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<Button>(R.id.btnAiSummary).setOnClickListener { runAiSummary() }
         findViewById<Button>(R.id.btnExportTxt).setOnClickListener { exportFile("txt") }
         findViewById<Button>(R.id.btnExportSrt).setOnClickListener { exportFile("srt") }
         findViewById<Button>(R.id.btnClearHistory).setOnClickListener {
@@ -98,6 +100,65 @@ class HistoryActivity : AppCompatActivity() {
                 adapter.submit(list)
             }
         }
+    }
+
+    private fun runAiSummary() {
+        val snapshot = currentRecords
+        if (snapshot.isEmpty()) {
+            Toast.makeText(this, "当前没有可总结的记录", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val apiKey = AppPrefs.geminiApiKey(this)
+        if (apiKey.isBlank()) {
+            Toast.makeText(this, "请先在主界面填写 Gemini API Key 后再使用 AI 总结", Toast.LENGTH_LONG).show()
+            return
+        }
+        val model = AppPrefs.geminiModel(this)
+        val btn = findViewById<Button>(R.id.btnAiSummary)
+        btn.isEnabled = false
+        btn.text = "总结中..."
+
+        io.execute {
+            val (summary, err) = GeminiAudioTranslator.summarizeHistory(snapshot, apiKey, model)
+            runOnUiThread {
+                btn.isEnabled = true
+                btn.text = "AI 总结"
+                if (err != null) {
+                    Toast.makeText(this, "总结失败：$err", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                showSummaryDialog(summary, model, snapshot.size.coerceAtMost(120))
+            }
+        }
+    }
+
+    private fun showSummaryDialog(summary: String, model: String, count: Int) {
+        val pad = (18 * resources.displayMetrics.density).toInt()
+        val tv = TextView(this).apply {
+            text = summary
+            textSize = 13.5f
+            setLineSpacing(4f, 1.15f)
+            setTextIsSelectable(true)
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
+        AlertDialog.Builder(this)
+            .setTitle("AI 总结（基于最近 $count 句 · $model）")
+            .setView(scroll)
+            .setPositiveButton("复制总结") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("EchoBar Summary", summary))
+                Toast.makeText(this, "已复制 AI 总结", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("分享") { _, _ ->
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, summary)
+                }
+                startActivity(Intent.createChooser(intent, "分享 AI 总结"))
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun exportFile(ext: String) {
