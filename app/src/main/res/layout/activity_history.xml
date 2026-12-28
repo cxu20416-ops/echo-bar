@@ -36,6 +36,7 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/sessions" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="选择会话"/><TextView android:id="@+id/formats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="更多导出"/><TextView android:id="@+id/cards" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="学习与收藏"/></LinearLayout>
     <EditText
         android:id="@+id/etSearch"
         android:layout_width="match_parent"

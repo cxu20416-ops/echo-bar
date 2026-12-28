@@ -1,0 +1,3 @@
+Vosk Spanish speech recognition model vosk-model-small-es-0.42 (unmodified)
+Alpha Cephei, Apache License 2.0 (see APACHE-2.0.txt)
+https://alphacephei.com/vosk/models

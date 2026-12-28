@@ -16,16 +16,17 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * Translucent Liquid Glass modal to tweak subtitle layers, font size/style/color,
- * background opacity, live draft preview, and languages right over a running video.
+ * Translucent Liquid Glass modal to tweak subtitle layers, font size/style/color, background
+ * opacity, live draft preview, and languages right over a running video.
  */
 class QuickSettingsActivity : AppCompatActivity() {
 
     companion object {
         fun launch(context: Context) {
-            val intent = Intent(context, QuickSettingsActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+            val intent =
+                Intent(context, QuickSettingsActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             context.startActivity(intent)
         }
     }
@@ -41,14 +42,20 @@ class QuickSettingsActivity : AppCompatActivity() {
         val btnSrc = findViewById<TextView>(R.id.btnQsSourceLang)
         val btnDst = findViewById<TextView>(R.id.btnQsTargetLang)
         fun refreshLangLabels() {
-            btnSrc.text = "${Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' ')} ▾"
-            btnDst.text = "${Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' ')} ▾"
+            btnSrc.text =
+                "${Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' ')} ▾"
+            btnDst.text =
+                "${Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' ')} ▾"
         }
         refreshLangLabels()
 
+        btnSrc.isEnabled = !CaptureService.isRunning
+        btnDst.isEnabled = !CaptureService.isRunning
         btnSrc.setOnClickListener {
             val labels = Languages.SOURCE_OPTIONS.map { it.label }.toTypedArray()
-            val cur = Languages.SOURCE_OPTIONS.indexOfFirst { it.id == AppPrefs.sourceLang(this) }.coerceAtLeast(0)
+            val cur =
+                Languages.SOURCE_OPTIONS.indexOfFirst { it.id == AppPrefs.sourceLang(this) }
+                    .coerceAtLeast(0)
             AlertDialog.Builder(this)
                 .setTitle("选择源语言")
                 .setSingleChoiceItems(labels, cur) { dialog, which ->
@@ -61,7 +68,9 @@ class QuickSettingsActivity : AppCompatActivity() {
         }
         btnDst.setOnClickListener {
             val labels = Languages.TARGET_OPTIONS.map { it.label }.toTypedArray()
-            val cur = Languages.TARGET_OPTIONS.indexOfFirst { it.id == AppPrefs.targetLang(this) }.coerceAtLeast(0)
+            val cur =
+                Languages.TARGET_OPTIONS.indexOfFirst { it.id == AppPrefs.targetLang(this) }
+                    .coerceAtLeast(0)
             AlertDialog.Builder(this)
                 .setTitle("选择目标语言")
                 .setSingleChoiceItems(labels, cur) { dialog, which ->
@@ -79,16 +88,20 @@ class QuickSettingsActivity : AppCompatActivity() {
         val curLayers = AppPrefs.historyLayers(this)
         tvLayers.text = "保留翻译层数：$curLayers 层"
         seekLayers.progress = (curLayers - 1).coerceIn(0, 4)
-        seekLayers.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                val layers = progress + 1
-                tvLayers.text = "保留翻译层数：$layers 层"
-                AppPrefs.setHistoryLayers(this@QuickSettingsActivity, layers)
-                notifyServiceStyle()
+        seekLayers.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val layers = progress + 1
+                    tvLayers.text = "保留翻译层数：$layers 层"
+                    AppPrefs.setHistoryLayers(this@QuickSettingsActivity, layers)
+                    notifyServiceStyle()
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-        })
+        )
 
         // Font size (12..28 sp)
         val tvSize = findViewById<TextView>(R.id.tvQsSizeLabel)
@@ -96,16 +109,20 @@ class QuickSettingsActivity : AppCompatActivity() {
         val curSp = AppPrefs.fontSizeSp(this)
         tvSize.text = "字幕大小：$curSp sp"
         seekSize.progress = (curSp - 12).coerceIn(0, 16)
-        seekSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                val sp = progress + 12
-                tvSize.text = "字幕大小：$sp sp"
-                AppPrefs.setFontSizeSp(this@QuickSettingsActivity, sp)
-                notifyServiceStyle()
+        seekSize.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val sp = progress + 12
+                    tvSize.text = "字幕大小：$sp sp"
+                    AppPrefs.setFontSizeSp(this@QuickSettingsActivity, sp)
+                    notifyServiceStyle()
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-        })
+        )
 
         // Font style
         val rgStyle = findViewById<RadioGroup>(R.id.rgQsFontStyle)
@@ -117,11 +134,12 @@ class QuickSettingsActivity : AppCompatActivity() {
             }
         )
         rgStyle.setOnCheckedChangeListener { _, id ->
-            val st = when (id) {
-                R.id.rbQsNormal -> AppPrefs.FONT_NORMAL
-                R.id.rbQsItalic -> AppPrefs.FONT_ITALIC
-                else -> AppPrefs.FONT_BOLD
-            }
+            val st =
+                when (id) {
+                    R.id.rbQsNormal -> AppPrefs.FONT_NORMAL
+                    R.id.rbQsItalic -> AppPrefs.FONT_ITALIC
+                    else -> AppPrefs.FONT_BOLD
+                }
             AppPrefs.setFontStyle(this, st)
             notifyServiceStyle()
         }
@@ -135,15 +153,19 @@ class QuickSettingsActivity : AppCompatActivity() {
         val curOp = AppPrefs.bgOpacityPct(this)
         tvOpacity.text = "背景不透明度：$curOp%"
         seekOpacity.progress = curOp
-        seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvOpacity.text = "背景不透明度：$progress%"
-                AppPrefs.setBgOpacityPct(this@QuickSettingsActivity, progress)
-                notifyServiceStyle()
+        seekOpacity.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                    tvOpacity.text = "背景不透明度：$progress%"
+                    AppPrefs.setBgOpacityPct(this@QuickSettingsActivity, progress)
+                    notifyServiceStyle()
+                }
+
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-        })
+        )
 
         // Toggles
         val checkOrig = findViewById<CheckBox>(R.id.checkQsShowOrig)
@@ -172,28 +194,36 @@ class QuickSettingsActivity : AppCompatActivity() {
             val cur = AppPrefs.textColorHex(this)
             for ((hex, name) in AppPrefs.SUBTITLE_COLOR_PRESETS) {
                 val isSel = hex.equals(cur, ignoreCase = true)
-                val wrap = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                val dot = View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor(hex))
-                        setStroke(
-                            ((if (isSel) 2.5f else 1f) * density).toInt(),
-                            if (isSel) Color.parseColor("#007AFF") else Color.parseColor("#66888888")
-                        )
+                val wrap =
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER
+                        layoutParams =
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     }
-                }
-                val label = TextView(this).apply {
-                    text = name
-                    textSize = 10f
-                    setTextColor(if (isSel) Color.parseColor("#007AFF") else Color.parseColor("#888888"))
-                    setPadding(0, (3 * density).toInt(), 0, 0)
-                }
+                val dot =
+                    View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
+                        background =
+                            GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(Color.parseColor(hex))
+                                setStroke(
+                                    ((if (isSel) 2.5f else 1f) * density).toInt(),
+                                    if (isSel) Color.parseColor("#007AFF")
+                                    else Color.parseColor("#66888888"),
+                                )
+                            }
+                    }
+                val label =
+                    TextView(this).apply {
+                        text = name
+                        textSize = 10f
+                        setTextColor(
+                            if (isSel) Color.parseColor("#007AFF") else Color.parseColor("#888888")
+                        )
+                        setPadding(0, (3 * density).toInt(), 0, 0)
+                    }
                 wrap.addView(dot)
                 wrap.addView(label)
                 wrap.setOnClickListener {
@@ -209,8 +239,10 @@ class QuickSettingsActivity : AppCompatActivity() {
 
     private fun notifyServiceStyle() {
         if (!CaptureService.isRunning) return
-        startService(Intent(this, CaptureService::class.java).apply {
-            action = CaptureService.ACTION_REFRESH_STYLE
-        })
+        startService(
+            Intent(this, CaptureService::class.java).apply {
+                action = CaptureService.ACTION_REFRESH_STYLE
+            }
+        )
     }
 }

@@ -16,11 +16,14 @@ data class HistoryRecord(
     val audioSource: String,
     val provider: String,
     val originalText: String,
-    val translatedText: String
+    val translatedText: String,
+    val session: Long,
+    val start: Long,
+    val end: Long,
 )
 
 class HistoryDb(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "echo_bar.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "echo_bar.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -33,13 +36,24 @@ class HistoryDb(context: Context) :
                 audio_source TEXT NOT NULL,
                 provider TEXT NOT NULL,
                 original_text TEXT NOT NULL,
-                translated_text TEXT NOT NULL
+                translated_text TEXT NOT NULL, session INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL
             )
-            """.trimIndent()
+            """
+                .trimIndent()
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            for (name in listOf("session", "start_ms", "end_ms")) db.execSQL(
+                "ALTER TABLE history ADD COLUMN $name INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL("UPDATE history SET session=(SELECT MIN(timestamp) FROM history)")
+            db.execSQL(
+                "UPDATE history SET start_ms=timestamp-session, end_ms=timestamp-session+3000"
+            )
+        }
+    }
 
     fun insert(
         sourceLang: String,
@@ -47,28 +61,35 @@ class HistoryDb(context: Context) :
         audioSource: String,
         provider: String,
         originalText: String,
-        translatedText: String
+        translatedText: String,
+        session: Long,
+        start: Long,
+        end: Long,
     ): Long {
-        val values = ContentValues().apply {
-            put("timestamp", System.currentTimeMillis())
-            put("source_lang", sourceLang)
-            put("target_lang", targetLang)
-            put("audio_source", audioSource)
-            put("provider", provider)
-            put("original_text", originalText)
-            put("translated_text", translatedText)
-        }
-        return writableDatabase.insert("history", null, values)
+        val values =
+            ContentValues().apply {
+                put("timestamp", session + start)
+                put("session", session)
+                put("start_ms", start)
+                put("end_ms", end)
+                put("source_lang", sourceLang)
+                put("target_lang", targetLang)
+                put("audio_source", audioSource)
+                put("provider", provider)
+                put("original_text", originalText)
+                put("translated_text", translatedText)
+            }
+        return writableDatabase.insertOrThrow("history", null, values)
     }
 
-    fun query(keyword: String = "", limit: Int = 500): List<HistoryRecord> {
+    fun query(keyword: String = "", session: Long = 0): List<HistoryRecord> {
         val q = keyword.trim()
-        val sql = if (q.isEmpty()) {
-            "SELECT id, timestamp, source_lang, target_lang, audio_source, provider, original_text, translated_text FROM history ORDER BY id DESC LIMIT $limit"
-        } else {
-            "SELECT id, timestamp, source_lang, target_lang, audio_source, provider, original_text, translated_text FROM history WHERE original_text LIKE ? OR translated_text LIKE ? ORDER BY id DESC LIMIT $limit"
-        }
-        val args = if (q.isEmpty()) null else arrayOf("%$q%", "%$q%")
+        val sql =
+            """SELECT id,timestamp,source_lang,target_lang,audio_source,provider,original_text,
+            translated_text,session,start_ms,end_ms FROM history WHERE (instr(lower(original_text),lower(?))>0
+            OR instr(lower(translated_text),lower(?))>0) AND (?='0' OR session=?)
+            ORDER BY session DESC,start_ms DESC,id DESC"""
+        val args = arrayOf(q, q, session.toString(), session.toString())
         val out = mutableListOf<HistoryRecord>()
         readableDatabase.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
@@ -81,7 +102,10 @@ class HistoryDb(context: Context) :
                         audioSource = c.getString(4),
                         provider = c.getString(5),
                         originalText = c.getString(6),
-                        translatedText = c.getString(7)
+                        translatedText = c.getString(7),
+                        session = c.getLong(8),
+                        start = c.getLong(9),
+                        end = c.getLong(10),
                     )
                 )
             }
@@ -93,18 +117,24 @@ class HistoryDb(context: Context) :
         writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
     }
 
-    fun clear() {
-        writableDatabase.delete("history", null, null)
+    fun sessions(): List<Long> =
+        readableDatabase
+            .rawQuery("SELECT DISTINCT session FROM history ORDER BY session DESC", null)
+            .use { buildList { while (it.moveToNext()) add(it.getLong(0)) } }
+
+    fun clear(session: Long) {
+        if (session == 0L) writableDatabase.delete("history", null, null)
+        else writableDatabase.delete("history", "session=?", arrayOf(session.toString()))
     }
 
     companion object {
-        @Volatile
-        private var instance: HistoryDb? = null
+        @Volatile private var instance: HistoryDb? = null
 
         fun get(context: Context): HistoryDb =
-            instance ?: synchronized(this) {
-                instance ?: HistoryDb(context.applicationContext).also { instance = it }
-            }
+            instance
+                ?: synchronized(this) {
+                    instance ?: HistoryDb(context.applicationContext).also { instance = it }
+                }
 
         fun formatTxt(records: List<HistoryRecord>): String {
             val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
@@ -114,24 +144,18 @@ class HistoryDb(context: Context) :
             }
         }
 
-        fun formatSrt(records: List<HistoryRecord>): String {
-            val ordered = records.asReversed()
-            if (ordered.isEmpty()) return ""
-            val baseMs = ordered.first().timestamp
-            return ordered.mapIndexed { idx, r ->
-                val startMs = (r.timestamp - baseMs).coerceAtLeast(0L)
-                val nextMs = ordered.getOrNull(idx + 1)?.let { (it.timestamp - baseMs).coerceAtLeast(startMs + 800L) }
-                val endMs = (nextMs ?: (startMs + 3000L)).coerceAtMost(startMs + 6000L)
-                "${idx + 1}\n${srtTime(startMs)} --> ${srtTime(endMs)}\n${r.translatedText}\n${r.originalText}"
-            }.joinToString("\n\n")
-        }
-
-        private fun srtTime(ms: Long): String {
-            val h = ms / 3_600_000L
-            val m = (ms % 3_600_000L) / 60_000L
-            val s = (ms % 60_000L) / 1_000L
-            val rem = ms % 1_000L
-            return String.format(Locale.US, "%02d:%02d:%02d,%03d", h, m, s, rem)
+        fun captions(rows: List<HistoryRecord>, vtt: Boolean, mode: Int): String {
+            val cues =
+                rows.asReversed().map {
+                    val text =
+                        when (mode) {
+                            1 -> it.translatedText
+                            2 -> it.originalText
+                            else -> it.translatedText + "\n" + it.originalText
+                        }
+                    Cue(it.start, it.end, text)
+                }
+            return Timing.captions(cues, vtt)
         }
     }
 }

@@ -8,3 +8,6 @@ captures/
 .DS_Store
 *.keystore
 *.jks
+
+.kotlin/
+app/src/main/assets/es.zip

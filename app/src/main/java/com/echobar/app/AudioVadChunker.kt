@@ -3,26 +3,17 @@ package com.echobar.app
 import java.io.ByteArrayOutputStream
 import kotlin.math.sqrt
 
-/**
- * Spoken-language aware VAD chunker for 16 kHz mono PCM16 streams:
- * - 220ms pre-roll prevents clipping opening consonants (/p/, /t/, /s/).
- * - Brief pauses (< 350ms) and breaths are bridged so clauses stay intact.
- * - Natural sentence pauses (>= 680ms after >= 750ms speech) split cleanly.
- * - Continuous fast speech uses a [softMaxMs..hardMaxMs] window: it looks for
- *   the quietest energy dip to split cleanly between words instead of chopping
- *   mid-syllable, and carries a 160ms overlap into the next chunk so boundary
- *   words are never lost.
- */
+/** Adaptive energy gate with pre-roll, pause cuts and bounded continuous speech. */
 class AudioVadChunker(
     private val sampleRate: Int = 16000,
     private val baseRmsThreshold: Double = 260.0,
-    private val minSpeechMs: Int = 750,
-    private val silenceSplitMs: Int = 680,
+    private val minSpeechMs: Int = 180,
+    private val silenceSplitMs: Int = 440,
     private val softMaxMs: Int = 3600,
     private val hardMaxMs: Int = 5200,
     private val peekIntervalMs: Int = 2200,
     private val onLivePeek: ((ByteArray) -> Unit)? = null,
-    private val onChunk: (ByteArray) -> Unit
+    private val onChunk: (ByteArray) -> Unit,
 ) {
     private val bytesPerMs = sampleRate * 2 / 1000
     private val preRollMaxBytes = 220 * bytesPerMs
@@ -89,22 +80,22 @@ class AudioVadChunker(
 
         // Emit non-destructive live preview snapshot mid-utterance when enabled.
         val nowMs = System.currentTimeMillis()
-        if (onLivePeek != null && speechMs >= 1400 && totalMs < softMaxMs &&
-            nowMs - lastPeekAtMs >= peekIntervalMs && voicedRatio >= 0.30
+        if (
+            onLivePeek != null &&
+                speechMs >= minOf(1200, peekIntervalMs) &&
+                totalMs < softMaxMs &&
+                nowMs - lastPeekAtMs >= peekIntervalMs &&
+                voicedRatio >= 0.30
         ) {
             lastPeekAtMs = nowMs
             onLivePeek.invoke(buffer.toByteArray())
         }
 
-        // Natural pause cut: ignore short breaths (< 680ms) so clauses stay complete.
+        // Permit short answers after a natural pause.
         if (silenceMs >= silenceSplitMs && speechMs >= minSpeechMs) {
-            if (voicedRatio >= 0.22) {
-                val out = buffer.toByteArray()
-                reset()
-                onChunk(out)
-            } else {
-                reset()
-            }
+            val out = buffer.toByteArray()
+            reset()
+            onChunk(out)
             return
         }
 
@@ -120,20 +111,24 @@ class AudioVadChunker(
                 bestDipRms = rms
                 bestDipOffset = frameEndOffset
             }
-            // If we just hit a clear dip right in the soft window, cut immediately without waiting for hardMax.
+            // If we just hit a clear dip right in the soft window, cut immediately without waiting
+            // for hardMax.
             val clearDip = !isLoud && silenceMs >= 160 && speechMs >= minSpeechMs
             if (clearDip || totalMs >= hardMaxMs) {
                 val all = buffer.toByteArray()
-                val cutAt = when {
-                    clearDip -> all.size
-                    bestDipOffset in (minSpeechMs * bytesPerMs) until all.size -> bestDipOffset
-                    else -> all.size
-                }
+                val cutAt =
+                    when {
+                        clearDip -> all.size
+                        bestDipOffset in (softMaxMs * bytesPerMs) until all.size -> bestDipOffset
+                        else -> all.size
+                    }
                 val chunk = all.copyOfRange(0, cutAt)
                 val carryStart = (cutAt - overlapBytes).coerceAtLeast(0)
-                val carry = if (carryStart < all.size) all.copyOfRange(carryStart, all.size) else ByteArray(0)
+                val carry =
+                    if (carryStart < all.size) all.copyOfRange(carryStart, all.size)
+                    else ByteArray(0)
 
-                if (voicedRatio >= 0.22) {
+                if (voicedRatio >= 0.14) {
                     onChunk(chunk)
                 }
 
@@ -150,7 +145,7 @@ class AudioVadChunker(
 
     fun flush() {
         val speechMs = speechBytes / bytesPerMs
-        if (inSpeech && speechMs >= 450 && buffer.size() > 0) {
+        if (inSpeech && speechMs >= minSpeechMs && buffer.size() > 0) {
             val out = buffer.toByteArray()
             reset()
             onChunk(out)

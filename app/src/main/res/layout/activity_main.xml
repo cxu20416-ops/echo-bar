@@ -27,7 +27,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="声幕 · 实时字幕弹幕"
+                    android:text="声幕 2 · 实时听译"
                     android:textColor="@color/text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="免 Key / Gemini Flash · 系统内录 + 麦克风"
+                    android:text="本地西语识别 · 系统识别 · Gemini"
                     android:textColor="@color/text_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -83,6 +83,7 @@
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
+<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/pace" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="均衡"/><TextView android:id="@+id/file" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="译文件"/><TextView android:id="@+id/learn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="生词本"/><TextView android:id="@+id/studio" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="更多"/></LinearLayout>
             <LinearLayout
                 android:id="@+id/permissionRow"
                 android:layout_width="match_parent"
@@ -159,7 +160,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="麦克风收音（全机型兼容，外放声音也能识别）"
+                    android:text="麦克风收音（可用于课堂或外放）"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
@@ -206,6 +207,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbLocal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="@color/accent_primary"
+                    android:text="西语流式识别（本地转写 · 联网翻译）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
 
                 <RadioButton
                     android:id="@+id/rbEngineFree"
