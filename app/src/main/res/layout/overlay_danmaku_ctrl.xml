@@ -17,7 +17,7 @@
         android:background="@drawable/bg_overlay_chip"
         android:paddingHorizontal="8dp"
         android:paddingVertical="2dp"
-        android:text="字幕"
+        android:text="@string/pill_switch_sub"
         android:textColor="#FFFFFF"
         android:textSize="11sp" />
 
@@ -28,7 +28,7 @@
         android:background="@drawable/bg_overlay_chip"
         android:paddingHorizontal="8dp"
         android:paddingVertical="2dp"
-        android:text="✕"
+        android:text="@string/close_symbol"
         android:textColor="#FFFFFF"
         android:textSize="11sp" />
 </LinearLayout>

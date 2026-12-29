@@ -27,7 +27,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="声幕 2 · 实时听译"
+                    android:text="@string/main_title"
                     android:textColor="@color/text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -36,7 +36,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="本地西语识别 · 系统识别 · Gemini"
+                    android:text="@string/main_description"
                     android:textColor="@color/text_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -47,7 +47,7 @@
                 android:layout_height="36dp"
                 android:background="@drawable/bg_button"
                 android:paddingHorizontal="12dp"
-                android:text="翻译历史"
+                android:text="@string/btn_open_history"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
@@ -66,7 +66,7 @@
                 android:id="@+id/tvStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="状态：未运行"
+                android:text="@string/tv_status"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -77,13 +77,13 @@
                 android:layout_height="44dp"
                 android:layout_marginTop="10dp"
                 android:background="@drawable/bg_button_primary"
-                android:text="开启实时翻译"
+                android:text="@string/btn_toggle_capture"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
-<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/pace" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="均衡"/><TextView android:id="@+id/file" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="译文件"/><TextView android:id="@+id/learn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="生词本"/><TextView android:id="@+id/studio" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="更多"/></LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/pace" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/pace"/><TextView android:id="@+id/file" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/file"/><TextView android:id="@+id/learn" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/learn"/><TextView android:id="@+id/studio" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/studio"/></LinearLayout>
             <LinearLayout
                 android:id="@+id/permissionRow"
                 android:layout_width="match_parent"
@@ -98,7 +98,7 @@
                     android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_button"
-                    android:text="授权悬浮窗"
+                    android:text="@string/btn_grant_overlay"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary"
                     android:textSize="12sp" />
@@ -110,7 +110,7 @@
                     android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_button"
-                    android:text="应用管理"
+                    android:text="@string/btn_open_app_mgmt"
                     android:textAllCaps="false"
                     android:textColor="@color/text_primary"
                     android:textSize="12sp" />
@@ -125,7 +125,7 @@
                 android:lineSpacingExtra="2dp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="8dp"
-                android:text="若悬浮窗开关灰显或受限：点「应用管理 → 声幕 → 右上角 ⋮ → 允许受限制的设置」，再回来授权。"
+                android:text="@string/tv_overlay_tip"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp"
                 android:visibility="gone" />
@@ -143,7 +143,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="声音来源"
+                android:text="@string/audio_source"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -160,7 +160,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="麦克风收音（可用于课堂或外放）"
+                    android:text="@string/rb_mic"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
@@ -169,7 +169,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="系统内录（抓取应用/视频声音，需 Android 13+）"
+                    android:text="@string/rb_internal"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </RadioGroup>
@@ -179,7 +179,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="注：部分版权加密视频应用会禁止内录；如识别无声可随时切回麦克风。"
+                android:text="@string/tv_source_note"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -196,7 +196,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="识别与翻译引擎"
+                android:text="@string/recognition_engine"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -213,7 +213,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="西语流式识别（本地转写 · 联网翻译）"
+                    android:text="@string/rb_local"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
@@ -222,7 +222,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="免 Key（系统识别 + Bing / Google）"
+                    android:text="@string/rb_engine_free"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
@@ -231,7 +231,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:buttonTint="@color/accent_primary"
-                    android:text="Gemini Flash（音频直听直翻，西语推荐）"
+                    android:text="@string/rb_engine_gemini"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </RadioGroup>
@@ -249,7 +249,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Gemini API Key（仅存本机，可去 aistudio.google.com 免费获取）"
+                    android:text="@string/gemini_key"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
@@ -266,7 +266,7 @@
                         android:layout_height="38dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_button"
-                        android:hint="粘贴 AIza... API Key"
+                        android:hint="@string/et_gemini_key"
                         android:importantForAutofill="no"
                         android:inputType="textPassword"
                         android:paddingHorizontal="10dp"
@@ -283,7 +283,7 @@
                         android:background="@drawable/bg_button"
                         android:gravity="center"
                         android:paddingHorizontal="10dp"
-                        android:text="显示"
+                        android:text="@string/btn_toggle_key_vis"
                         android:textColor="@color/text_primary"
                         android:textSize="11.5sp" />
                 </LinearLayout>
@@ -292,7 +292,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="当前模型（点下方胶囊选择并确认切换）"
+                    android:text="@string/model_select"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
@@ -313,7 +313,7 @@
                         android:gravity="center_vertical"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:text="gemini-flash-lite-latest  ▾"
+                        android:text="@string/btn_pick_gemini_model"
                         android:textColor="@color/text_primary"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />
@@ -325,7 +325,7 @@
                         android:layout_marginStart="6dp"
                         android:background="@drawable/bg_button"
                         android:paddingHorizontal="12dp"
-                        android:text="拉取并测试"
+                        android:text="@string/btn_test_gemini"
                         android:textAllCaps="false"
                         android:textColor="@color/accent_primary"
                         android:textSize="11.5sp"
@@ -337,7 +337,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="提示：填好 Key 后点「拉取并测试」，会自动获取你账号当前可用的最新 Flash 模型。"
+                    android:text="@string/tv_gemini_status"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
 
@@ -345,7 +345,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="翻译风格（中文自动启用信达雅字幕规则）"
+                    android:text="@string/translation_style"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
 
@@ -362,7 +362,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/accent_primary"
-                        android:text="自然字幕"
+                        android:text="@string/rb_style_natural"
                         android:textColor="@color/text_secondary"
                         android:textSize="11.5sp" />
 
@@ -372,7 +372,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/accent_primary"
-                        android:text="影视口语"
+                        android:text="@string/rb_style_cinema"
                         android:textColor="@color/text_secondary"
                         android:textSize="11.5sp" />
 
@@ -382,7 +382,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/accent_primary"
-                        android:text="书面精准"
+                        android:text="@string/rb_style_formal"
                         android:textColor="@color/text_secondary"
                         android:textSize="11.5sp" />
                 </RadioGroup>
@@ -392,7 +392,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="源语言（听到的语言）"
+                android:text="@string/source_language"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
 
@@ -408,7 +408,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="目标语言（翻译成）"
+                android:text="@string/target_language"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
 
@@ -430,7 +430,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="默认翻译器（失败自动切换另一个）"
+                    android:text="@string/preferred_translator"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
 
@@ -447,7 +447,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/accent_primary"
-                        android:text="Bing 翻译（推荐）"
+                        android:text="@string/rb_bing"
                         android:textColor="@color/text_secondary"
                         android:textSize="12.5sp" />
 
@@ -457,7 +457,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:buttonTint="@color/accent_primary"
-                        android:text="Google 翻译"
+                        android:text="@string/rb_google"
                         android:textColor="@color/text_secondary"
                         android:textSize="12.5sp" />
                 </RadioGroup>
@@ -477,7 +477,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="字幕 / 弹幕样式"
+                android:text="@string/overlay_style"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -495,7 +495,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:buttonTint="@color/accent_primary"
-                    android:text="电影双语字幕条"
+                    android:text="@string/rb_subtitle"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
 
@@ -505,7 +505,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:buttonTint="@color/accent_primary"
-                    android:text="滚动弹幕模式"
+                    android:text="@string/rb_danmaku"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
             </RadioGroup>
@@ -523,7 +523,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:buttonTint="@color/accent_primary"
-                    android:text="小字号"
+                    android:text="@string/rb_size_small"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
 
@@ -533,7 +533,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:buttonTint="@color/accent_primary"
-                    android:text="中字号"
+                    android:text="@string/rb_size_medium"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
 
@@ -543,7 +543,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:buttonTint="@color/accent_primary"
-                    android:text="大字号"
+                    android:text="@string/rb_size_large"
                     android:textColor="@color/text_secondary"
                     android:textSize="12.5sp" />
             </RadioGroup>
@@ -553,7 +553,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:buttonTint="@color/accent_primary"
-                android:text="字幕条同时显示原文"
+                android:text="@string/check_show_original"
                 android:textColor="@color/text_secondary"
                 android:textSize="12.5sp" />
 
@@ -563,7 +563,7 @@
                 android:layout_height="38dp"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_button"
-                android:text="悬浮窗自定义（层数 / 字体 / 颜色 / 透明度 / 实时草稿）"
+                android:text="@string/btn_customize_overlay"
                 android:textAllCaps="false"
                 android:textColor="@color/accent_primary"
                 android:textSize="12sp"

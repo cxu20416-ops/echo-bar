@@ -17,7 +17,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 import java.text.SimpleDateFormat
@@ -156,9 +158,9 @@ class HistoryActivity : AppCompatActivity() {
                     intent.removeExtra("study")
                     study.choose(list.first())
                 }
-                tvTitle.text = "翻译历史 (${list.size})"
+                tvTitle.text = getString(R.string.history_count, list.size)
                 tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-                adapter.submit(list)
+                adapter.submitList(list)
             }
         }
     }
@@ -195,7 +197,7 @@ class HistoryActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 btn.isEnabled = true
-                btn.text = "AI 总结"
+                btn.text = getString(R.string.btn_ai_summary)
                 if (err != null) {
                     Toast.makeText(this, "总结失败：$err", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
@@ -307,15 +309,17 @@ class HistoryActivity : AppCompatActivity() {
     private class HistoryAdapter(
         private val onCopy: (HistoryRecord, Boolean) -> Unit,
         private val onDelete: (HistoryRecord) -> Unit,
-    ) : RecyclerView.Adapter<HistoryAdapter.VH>() {
+    ) :
+        ListAdapter<HistoryRecord, HistoryAdapter.VH>(
+            object : DiffUtil.ItemCallback<HistoryRecord>() {
+                override fun areItemsTheSame(oldItem: HistoryRecord, newItem: HistoryRecord) =
+                    oldItem.id == newItem.id
 
-        private var items: List<HistoryRecord> = emptyList()
+                override fun areContentsTheSame(oldItem: HistoryRecord, newItem: HistoryRecord) =
+                    oldItem == newItem
+            }
+        ) {
         private val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
-
-        fun submit(data: List<HistoryRecord>) {
-            items = data
-            notifyDataSetChanged()
-        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val v =
@@ -323,10 +327,8 @@ class HistoryActivity : AppCompatActivity() {
             return VH(v)
         }
 
-        override fun getItemCount(): Int = items.size
-
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val r = items[position]
+            val r = getItem(position)
             val srcTag =
                 when (r.audioSource) {
                     "file" -> "文件"
@@ -334,7 +336,14 @@ class HistoryActivity : AppCompatActivity() {
                     else -> "麦克风"
                 }
             holder.meta.text =
-                "${fmt.format(Date(r.timestamp))} · $srcTag · ${r.sourceLang}→${r.targetLang} · ${r.provider}"
+                holder.itemView.context.getString(
+                    R.string.history_line,
+                    fmt.format(Date(r.timestamp)),
+                    srcTag,
+                    r.sourceLang,
+                    r.targetLang,
+                    r.provider,
+                )
             holder.orig.text = r.originalText
             holder.trans.text = r.translatedText
             holder.itemView.setOnClickListener { onCopy(r, false) }

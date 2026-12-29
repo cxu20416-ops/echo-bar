@@ -10,6 +10,8 @@ import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.graphics.toColorInt
 
 class Studio(private val a: MainActivity) {
     private val prefs = AppPrefs.sp(a)
@@ -36,7 +38,7 @@ class Studio(private val a: MainActivity) {
             AlertDialog.Builder(a)
                 .setTitle("断句与延迟 · 下次启动生效")
                 .setItems(arrayOf("极速 · 对话 / 直播", "均衡 · 电影 / 视频", "精准 · 课程 / 讲座")) { _, i ->
-                    prefs.edit().putInt("pace", i).apply()
+                    prefs.edit { putInt("pace", i) }
                     pace.text = AppPrefs.pace(a).label
                     AppPrefs.setTranslateStyle(a, listOf("natural", "cinema", "formal")[i])
                     AppPrefs.setHistoryLayers(a, listOf(1, 2, 4)[i])
@@ -130,11 +132,11 @@ class Studio(private val a: MainActivity) {
             return SeekBar(a).apply {
                 max = maxValue - min
                 progress = prefs.getInt(key, default) - min
-                title.text = "$label  ${progress+min}"
+                title.text = a.getString(R.string.slider_label, label, progress + min)
                 setOnSeekBarChangeListener(
                     object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(v: SeekBar, n: Int, user: Boolean) {
-                            title.text = "$label  ${n+min}"
+                            title.text = a.getString(R.string.slider_label, label, n + min)
                         }
 
                         override fun onStartTrackingTouch(v: SeekBar) {}
@@ -145,7 +147,7 @@ class Studio(private val a: MainActivity) {
                 box.addView(this)
             }
         }
-        val size = slider("原文字号", "origSize", 14, 10, 26)
+        val size = slider("原文字号", "origSize", 14, 11, 26)
         val speed = slider("弹幕速度 dp/s", "speed", 85, 40, 180)
         val colors = AppPrefs.SUBTITLE_COLOR_PRESETS
         val color =
@@ -159,7 +161,7 @@ class Studio(private val a: MainActivity) {
                 setSelection(
                     colors
                         .indexOfFirst {
-                            Color.parseColor(it.first) == prefs.getInt("origColor", Color.WHITE)
+                            it.first.toColorInt() == prefs.getInt("origColor", Color.WHITE)
                         }
                         .coerceAtLeast(0)
                 )
@@ -169,16 +171,15 @@ class Studio(private val a: MainActivity) {
             .setTitle("浮窗与省电")
             .setView(ScrollView(a).apply { addView(box) })
             .setPositiveButton("应用") { _, _ ->
-                prefs
-                    .edit()
-                    .putBoolean("bluetooth", bluetooth.isChecked)
-                    .putBoolean("swap", swap.isChecked)
-                    .putBoolean("fade", fade.isChecked)
-                    .putBoolean("low", low.isChecked)
-                    .putInt("origSize", size.progress + 10)
-                    .putInt("speed", speed.progress + 40)
-                    .putInt("origColor", Color.parseColor(colors[color.selectedItemPosition].first))
-                    .apply()
+                prefs.edit {
+                    putBoolean("bluetooth", bluetooth.isChecked)
+                    putBoolean("swap", swap.isChecked)
+                    putBoolean("fade", fade.isChecked)
+                    putBoolean("low", low.isChecked)
+                    putInt("origSize", size.progress + 11)
+                    putInt("speed", speed.progress + 40)
+                    putInt("origColor", colors[color.selectedItemPosition].first.toColorInt())
+                }
                 if (CaptureService.isRunning)
                     a.startService(
                         Intent(a, CaptureService::class.java)
@@ -200,7 +201,7 @@ class Studio(private val a: MainActivity) {
             .setMessage("用于 Gemini 提示和文本匹配，最多 3000 字。")
             .setView(edit)
             .setPositiveButton("保存") { _, _ ->
-                prefs.edit().putString("terms", edit.text.toString().take(3000)).apply()
+                prefs.edit { putString("terms", edit.text.toString().take(3000)) }
             }
             .show()
     }
@@ -227,7 +228,7 @@ class Studio(private val a: MainActivity) {
             )
             .setView(rates)
             .setPositiveButton("保存并计算") { _, _ ->
-                prefs.edit().putString("rates", rates.text.toString()).apply()
+                prefs.edit { putString("rates", rates.text.toString()) }
                 stats()
             }
             .setNegativeButton("关闭", null)
@@ -235,7 +236,7 @@ class Studio(private val a: MainActivity) {
     }
 }
 
-@android.annotation.TargetApi(24)
+@androidx.annotation.RequiresApi(24)
 class EchoTile : TileService() {
     // The PendingIntent overload does not exist until API 34.
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")

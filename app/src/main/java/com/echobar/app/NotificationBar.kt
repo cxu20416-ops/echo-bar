@@ -26,12 +26,7 @@ class NotificationBar(private val service: CaptureService) :
         hasMicPerm: Boolean,
         label: String,
     ) {
-        val pendingFlags =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val openApp =
             PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), pendingFlags)
         val unlockPending =

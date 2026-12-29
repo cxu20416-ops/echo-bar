@@ -6,7 +6,6 @@
     <color name="surface_bg">#EEF2F8</color>
     <color name="surface_card">#CCFFFFFF</color>
     <color name="surface_card_bottom">#B8F8FAFF</color>
-    <color name="surface_subtle">#A8FFFFFF</color>
     <color name="surface_button_top">#E6FFFFFF</color>
     <color name="surface_button_bottom">#C7F2F6FC</color>
     <color name="surface_danger">#B8FFF1F0</color>
@@ -16,7 +15,6 @@
 
     <color name="border_subtle">#CFD7E3</color>
     <color name="border_specular">#FFFFFFFF</color>
-    <color name="divider_line">#14000000</color>
 
     <color name="text_primary">#111827</color>
     <color name="text_secondary">#4B5563</color>

@@ -20,7 +20,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="悬浮窗快捷设置"
+                android:text="@string/settings_title"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -31,7 +31,7 @@
                 android:layout_height="28dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
-                android:text="✕"
+                android:text="@string/close_symbol"
                 android:textColor="@color/text_chip"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -41,7 +41,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="快捷切换语言"
+            android:text="@string/switch_language"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 
@@ -62,7 +62,7 @@
                 android:gravity="center"
                 android:paddingHorizontal="8dp"
                 android:singleLine="true"
-                android:text="西语 ▾"
+                android:text="@string/btn_qs_source_lang"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -71,7 +71,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="8dp"
-                android:text="→"
+                android:text="@string/language_arrow"
                 android:textColor="@color/text_muted"
                 android:textSize="14sp" />
 
@@ -85,7 +85,7 @@
                 android:gravity="center"
                 android:paddingHorizontal="8dp"
                 android:singleLine="true"
-                android:text="简中 ▾"
+                android:text="@string/btn_qs_target_lang"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -97,7 +97,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="保留翻译层数：2 层"
+            android:text="@string/tv_qs_layers_label"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -114,7 +114,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="字幕大小：16 sp"
+            android:text="@string/tv_qs_size_label"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -130,7 +130,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="字体样式"
+            android:text="@string/font_style"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -146,7 +146,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:buttonTint="@color/accent_primary"
-                android:text="常规"
+                android:text="@string/rb_qs_normal"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -156,7 +156,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:buttonTint="@color/accent_primary"
-                android:text="粗体"
+                android:text="@string/rb_qs_bold"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -166,7 +166,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:buttonTint="@color/accent_primary"
-                android:text="斜体"
+                android:text="@string/rb_qs_italic"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </RadioGroup>
@@ -176,7 +176,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="译文颜色"
+            android:text="@string/caption_color"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -194,7 +194,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="背景不透明度：76%"
+            android:text="@string/tv_qs_opacity_label"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -212,7 +212,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:buttonTint="@color/accent_primary"
-            android:text="显示原文行"
+            android:text="@string/check_qs_show_orig"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -221,7 +221,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:buttonTint="@color/accent_primary"
-            android:text="显示正在录音的实时词句草稿与大致意思"
+            android:text="@string/check_qs_live_draft"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -231,7 +231,7 @@
             android:layout_height="38dp"
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_button_primary"
-            android:text="完成"
+            android:text="@string/btn_qs_done"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="13sp"

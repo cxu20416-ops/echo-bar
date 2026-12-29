@@ -2,7 +2,6 @@ package com.echobar.app
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -14,6 +13,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.toColorInt
 
 /**
  * Translucent Liquid Glass modal to tweak subtitle layers, font size/style/color, background
@@ -43,9 +43,15 @@ class QuickSettingsActivity : AppCompatActivity() {
         val btnDst = findViewById<TextView>(R.id.btnQsTargetLang)
         fun refreshLangLabels() {
             btnSrc.text =
-                "${Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' ')} ▾"
+                getString(
+                    R.string.dropdown,
+                    Languages.sourceById(AppPrefs.sourceLang(this)).label.substringBefore(' '),
+                )
             btnDst.text =
-                "${Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' ')} ▾"
+                getString(
+                    R.string.dropdown,
+                    Languages.targetById(AppPrefs.targetLang(this)).label.substringBefore(' '),
+                )
         }
         refreshLangLabels()
 
@@ -86,13 +92,13 @@ class QuickSettingsActivity : AppCompatActivity() {
         val tvLayers = findViewById<TextView>(R.id.tvQsLayersLabel)
         val seekLayers = findViewById<SeekBar>(R.id.seekQsLayers)
         val curLayers = AppPrefs.historyLayers(this)
-        tvLayers.text = "保留翻译层数：$curLayers 层"
+        tvLayers.text = getString(R.string.layers_label, curLayers)
         seekLayers.progress = (curLayers - 1).coerceIn(0, 4)
         seekLayers.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     val layers = progress + 1
-                    tvLayers.text = "保留翻译层数：$layers 层"
+                    tvLayers.text = getString(R.string.layers_label, layers)
                     AppPrefs.setHistoryLayers(this@QuickSettingsActivity, layers)
                     notifyServiceStyle()
                 }
@@ -107,13 +113,13 @@ class QuickSettingsActivity : AppCompatActivity() {
         val tvSize = findViewById<TextView>(R.id.tvQsSizeLabel)
         val seekSize = findViewById<SeekBar>(R.id.seekQsSize)
         val curSp = AppPrefs.fontSizeSp(this)
-        tvSize.text = "字幕大小：$curSp sp"
+        tvSize.text = getString(R.string.size_label, curSp)
         seekSize.progress = (curSp - 12).coerceIn(0, 16)
         seekSize.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     val sp = progress + 12
-                    tvSize.text = "字幕大小：$sp sp"
+                    tvSize.text = getString(R.string.size_label, sp)
                     AppPrefs.setFontSizeSp(this@QuickSettingsActivity, sp)
                     notifyServiceStyle()
                 }
@@ -151,12 +157,12 @@ class QuickSettingsActivity : AppCompatActivity() {
         val tvOpacity = findViewById<TextView>(R.id.tvQsOpacityLabel)
         val seekOpacity = findViewById<SeekBar>(R.id.seekQsOpacity)
         val curOp = AppPrefs.bgOpacityPct(this)
-        tvOpacity.text = "背景不透明度：$curOp%"
+        tvOpacity.text = getString(R.string.opacity_label, curOp)
         seekOpacity.progress = curOp
         seekOpacity.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                    tvOpacity.text = "背景不透明度：$progress%"
+                    tvOpacity.text = getString(R.string.opacity_label, progress)
                     AppPrefs.setBgOpacityPct(this@QuickSettingsActivity, progress)
                     notifyServiceStyle()
                 }
@@ -207,11 +213,10 @@ class QuickSettingsActivity : AppCompatActivity() {
                         background =
                             GradientDrawable().apply {
                                 shape = GradientDrawable.OVAL
-                                setColor(Color.parseColor(hex))
+                                setColor(hex.toColorInt())
                                 setStroke(
                                     ((if (isSel) 2.5f else 1f) * density).toInt(),
-                                    if (isSel) Color.parseColor("#007AFF")
-                                    else Color.parseColor("#66888888"),
+                                    if (isSel) "#007AFF".toColorInt() else "#66888888".toColorInt(),
                                 )
                             }
                     }
@@ -219,9 +224,7 @@ class QuickSettingsActivity : AppCompatActivity() {
                     TextView(this).apply {
                         text = name
                         textSize = 10f
-                        setTextColor(
-                            if (isSel) Color.parseColor("#007AFF") else Color.parseColor("#888888")
-                        )
+                        setTextColor(if (isSel) "#007AFF".toColorInt() else "#888888".toColorInt())
                         setPadding(0, (3 * density).toInt(), 0, 0)
                     }
                 wrap.addView(dot)

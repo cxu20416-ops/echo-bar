@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:tools="http://schemas.android.com/tools"
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
@@ -18,7 +19,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="18:30:12 · en→zh-CN · bing"
+            tools:text="18:30:12 · en→zh-CN · bing"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 
@@ -28,7 +29,7 @@
             android:layout_height="24dp"
             android:background="@drawable/bg_chip"
             android:gravity="center"
-            android:text="✕"
+            android:text="@string/close_symbol"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
     </LinearLayout>
@@ -38,7 +39,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:text="Original text"
+        tools:text="Original text"
         android:textColor="@color/text_secondary"
         android:textSize="12.5sp" />
 
@@ -47,7 +48,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="3dp"
-        android:text="译文内容"
+        tools:text="译文内容"
         android:textColor="@color/text_primary"
         android:textSize="14.5sp"
         android:textStyle="bold" />

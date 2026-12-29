@@ -19,7 +19,7 @@
             android:layout_height="34dp"
             android:background="@drawable/bg_button"
             android:paddingHorizontal="10dp"
-            android:text="← 返回"
+            android:text="@string/btn_back"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -30,20 +30,20 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:text="翻译历史 (0)"
+            android:text="@string/tv_history_title"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/sessions" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="选择会话"/><TextView android:id="@+id/formats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="更多导出"/><TextView android:id="@+id/cards" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="学习与收藏"/></LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp"><TextView android:id="@+id/sessions" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/sessions"/><TextView android:id="@+id/formats" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/formats"/><TextView android:id="@+id/cards" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/bg_button" android:layout_marginHorizontal="2dp" android:textColor="@color/text_primary" android:textSize="12sp" android:text="@string/cards"/></LinearLayout>
     <EditText
         android:id="@+id/etSearch"
         android:layout_width="match_parent"
         android:layout_height="40dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_card"
-        android:hint="搜索原文或译文..."
+        android:hint="@string/et_search"
         android:imeOptions="actionSearch"
         android:importantForAutofill="no"
         android:inputType="text"
@@ -65,7 +65,7 @@
             android:layout_marginEnd="4dp"
             android:layout_weight="1.15"
             android:background="@drawable/bg_button_primary"
-            android:text="AI 总结"
+            android:text="@string/btn_ai_summary"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -78,7 +78,7 @@
             android:layout_marginHorizontal="2dp"
             android:layout_weight="0.95"
             android:background="@drawable/bg_button"
-            android:text="TXT"
+            android:text="@string/btn_export_txt"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -90,7 +90,7 @@
             android:layout_marginHorizontal="2dp"
             android:layout_weight="0.95"
             android:background="@drawable/bg_button"
-            android:text="SRT"
+            android:text="@string/btn_export_srt"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -102,7 +102,7 @@
             android:layout_marginStart="4dp"
             android:layout_weight="0.8"
             android:background="@drawable/bg_button_danger"
-            android:text="清空"
+            android:text="@string/btn_clear_history"
             android:textAllCaps="false"
             android:textColor="@color/accent_danger"
             android:textSize="12sp" />
@@ -125,7 +125,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
-            android:text="暂无翻译记录\n开启实时翻译后，每句识别结果会自动保存"
+            android:text="@string/tv_history_empty"
             android:textColor="@color/text_hint"
             android:textSize="13sp" />
     </FrameLayout>

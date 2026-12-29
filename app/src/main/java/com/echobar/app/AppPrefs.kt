@@ -1,6 +1,7 @@
 package com.echobar.app
 
 import android.content.Context
+import androidx.core.content.edit
 
 object AppPrefs {
     private const val PREF = "echobar_prefs"
@@ -48,7 +49,7 @@ object AppPrefs {
     fun engineMode(context: Context): String = sp(context).getString("engine_mode", LOCAL) ?: LOCAL
 
     fun setEngineMode(context: Context, v: String) =
-        sp(context).edit().putString("engine_mode", v).apply()
+        sp(context).edit { putString("engine_mode", v) }
 
     @Volatile private var vault: android.content.SharedPreferences? = null
 
@@ -74,7 +75,7 @@ object AppPrefs {
         runCatching { secure(context).getString("key", "").orEmpty() }.getOrDefault("")
 
     fun setGeminiApiKey(context: Context, v: String) {
-        runCatching { secure(context).edit().putString("key", v.trim()).apply() }
+        runCatching { secure(context).edit { putString("key", v.trim()) } }
             .onFailure {
                 android.widget.Toast.makeText(
                         context,
@@ -95,7 +96,7 @@ object AppPrefs {
         sp(context).getString("gemini_model", GEMINI_MODELS[0]) ?: GEMINI_MODELS[0]
 
     fun setGeminiModel(context: Context, v: String) =
-        sp(context).edit().putString("gemini_model", v).apply()
+        sp(context).edit { putString("gemini_model", v) }
 
     fun cachedGeminiModels(context: Context): List<String> {
         val raw = sp(context).getString("gemini_cached_models", null)
@@ -105,42 +106,41 @@ object AppPrefs {
 
     fun setCachedGeminiModels(context: Context, models: List<String>) {
         if (models.isEmpty()) return
-        sp(context).edit().putString("gemini_cached_models", models.joinToString(",")).apply()
+        sp(context).edit { putString("gemini_cached_models", models.joinToString(",")) }
     }
 
     fun sourceLang(context: Context): String = sp(context).getString("source_lang", "es") ?: "es"
 
     fun setSourceLang(context: Context, v: String) =
-        sp(context).edit().putString("source_lang", v).apply()
+        sp(context).edit { putString("source_lang", v) }
 
     fun targetLang(context: Context): String =
         sp(context).getString("target_lang", "zh-CN") ?: "zh-CN"
 
     fun setTargetLang(context: Context, v: String) =
-        sp(context).edit().putString("target_lang", v).apply()
+        sp(context).edit { putString("target_lang", v) }
 
     fun audioSource(context: Context): String =
         sp(context).getString("audio_source", SOURCE_MIC) ?: SOURCE_MIC
 
     fun setAudioSource(context: Context, v: String) =
-        sp(context).edit().putString("audio_source", v).apply()
+        sp(context).edit { putString("audio_source", v) }
 
     fun provider(context: Context): String =
         sp(context).getString("provider", PROVIDER_GOOGLE) ?: PROVIDER_GOOGLE
 
-    fun setProvider(context: Context, v: String) =
-        sp(context).edit().putString("provider", v).apply()
+    fun setProvider(context: Context, v: String) = sp(context).edit { putString("provider", v) }
 
     fun displayMode(context: Context): String =
         sp(context).getString("display_mode", MODE_SUBTITLE) ?: MODE_SUBTITLE
 
     fun setDisplayMode(context: Context, v: String) =
-        sp(context).edit().putString("display_mode", v).apply()
+        sp(context).edit { putString("display_mode", v) }
 
     fun fontSize(context: Context): Int = sp(context).getInt("font_size", SIZE_MEDIUM)
 
     fun setFontSize(context: Context, v: Int) {
-        sp(context).edit().putInt("font_size", v).apply()
+        sp(context).edit { putInt("font_size", v) }
         val spVal =
             when (v) {
                 SIZE_SMALL -> 14
@@ -153,49 +153,49 @@ object AppPrefs {
     fun fontSizeSp(context: Context): Int = sp(context).getInt("font_size_sp", 16).coerceIn(12, 28)
 
     fun setFontSizeSp(context: Context, v: Int) =
-        sp(context).edit().putInt("font_size_sp", v.coerceIn(12, 28)).apply()
+        sp(context).edit { putInt("font_size_sp", v.coerceIn(12, 28)) }
 
     fun fontStyle(context: Context): Int = sp(context).getInt("font_style", FONT_BOLD)
 
-    fun setFontStyle(context: Context, v: Int) = sp(context).edit().putInt("font_style", v).apply()
+    fun setFontStyle(context: Context, v: Int) = sp(context).edit { putInt("font_style", v) }
 
     fun textColorHex(context: Context): String =
         sp(context).getString("text_color_hex", "#FFFFFF") ?: "#FFFFFF"
 
     fun setTextColorHex(context: Context, v: String) =
-        sp(context).edit().putString("text_color_hex", v).apply()
+        sp(context).edit { putString("text_color_hex", v) }
 
     fun bgOpacityPct(context: Context): Int =
         sp(context).getInt("bg_opacity_pct", 76).coerceIn(0, 95)
 
     fun setBgOpacityPct(context: Context, v: Int) =
-        sp(context).edit().putInt("bg_opacity_pct", v.coerceIn(0, 95)).apply()
+        sp(context).edit { putInt("bg_opacity_pct", v.coerceIn(0, 95)) }
 
     fun historyLayers(context: Context): Int =
         sp(context).getInt("history_layers", 2).coerceIn(1, 5)
 
     fun setHistoryLayers(context: Context, v: Int) =
-        sp(context).edit().putInt("history_layers", v.coerceIn(1, 5)).apply()
+        sp(context).edit { putInt("history_layers", v.coerceIn(1, 5)) }
 
     fun liveDraftEnabled(context: Context): Boolean =
         sp(context).getBoolean("live_draft_enabled", true)
 
     fun setLiveDraftEnabled(context: Context, v: Boolean) =
-        sp(context).edit().putBoolean("live_draft_enabled", v).apply()
+        sp(context).edit { putBoolean("live_draft_enabled", v) }
 
     fun overlayLocked(context: Context): Boolean = sp(context).getBoolean("overlay_locked", false)
 
     fun setOverlayLocked(context: Context, v: Boolean) =
-        sp(context).edit().putBoolean("overlay_locked", v).apply()
+        sp(context).edit { putBoolean("overlay_locked", v) }
 
     fun showOriginal(context: Context): Boolean = sp(context).getBoolean("show_original", true)
 
     fun setShowOriginal(context: Context, v: Boolean) =
-        sp(context).edit().putBoolean("show_original", v).apply()
+        sp(context).edit { putBoolean("show_original", v) }
 
     fun translateStyle(context: Context): String =
         sp(context).getString("translate_style", STYLE_NATURAL) ?: STYLE_NATURAL
 
     fun setTranslateStyle(context: Context, v: String) =
-        sp(context).edit().putString("translate_style", v).apply()
+        sp(context).edit { putString("translate_style", v) }
 }

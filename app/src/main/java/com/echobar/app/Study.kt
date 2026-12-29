@@ -4,6 +4,7 @@ import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.edit
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import java.util.Locale
@@ -75,15 +76,11 @@ class Study(private val a: AppCompatActivity) {
             .setTitle(text)
             .setMessage(meaning)
             .setPositiveButton(if (cards.contains(key)) "移除收藏" else "收藏") { _, _ ->
-                if (cards.contains(key)) cards.edit().remove(key).apply()
+                if (cards.contains(key)) cards.edit { remove(key) }
                 else
-                    cards
-                        .edit()
-                        .putString(
-                            key,
-                            JSONObject().put("answer", meaning).put("due", 0).toString(),
-                        )
-                        .apply()
+                    cards.edit {
+                        putString(key, JSONObject().put("answer", meaning).put("due", 0).toString())
+                    }
             }
             .setNegativeButton("关闭", null)
             .setNeutralButton("朗读") { _, _ -> speak(text, lang) }
@@ -138,16 +135,15 @@ class Study(private val a: AppCompatActivity) {
         fun grade(known: Boolean) {
             val level = if (known) (card.optInt("level") + 1).coerceAtMost(5) else 0
             val delay = longArrayOf(10, 1440, 4320, 10080, 20160, 43200)[level] * 60000
-            cards
-                .edit()
-                .putString(
+            cards.edit {
+                putString(
                     key,
                     card
                         .put("level", level)
                         .put("due", System.currentTimeMillis() + delay)
                         .toString(),
                 )
-                .apply()
+            }
             review()
         }
         AlertDialog.Builder(a)

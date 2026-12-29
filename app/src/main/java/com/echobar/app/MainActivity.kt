@@ -133,9 +133,9 @@ class MainActivity : AppCompatActivity() {
         updateUi()
     }
 
-    override fun onNewIntent(next: Intent) {
-        super.onNewIntent(next)
-        setIntent(next)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     override fun onDestroy() {
@@ -228,7 +228,7 @@ class MainActivity : AppCompatActivity() {
         var modelList = AppPrefs.cachedGeminiModels(this)
 
         fun renderSelectedModel(model: String) {
-            btnPickModel.text = "$model  ▾"
+            btnPickModel.text = getString(R.string.dropdown, model)
         }
         renderSelectedModel(AppPrefs.geminiModel(this))
 
@@ -246,10 +246,10 @@ class MainActivity : AppCompatActivity() {
                     if (key.isEmpty()) {
                         AppPrefs.setGeminiModel(this, chosen)
                         renderSelectedModel(chosen)
-                        tvTestStatus.text = "已切换为：$chosen"
+                        tvTestStatus.text = getString(R.string.model_changed, chosen)
                         return@setPositiveButton
                     }
-                    tvTestStatus.text = "正在验证切换后的模型：$chosen..."
+                    tvTestStatus.text = getString(R.string.model_testing, chosen)
                     testExecutor.execute {
                         val pingErr = GeminiAudioTranslator.testConnection(key, chosen)
                         runOnUiThread {
@@ -280,13 +280,13 @@ class MainActivity : AppCompatActivity() {
         btnTest.setOnClickListener {
             val key = etGeminiKey.text?.toString()?.trim().orEmpty()
             if (key.isEmpty()) {
-                tvTestStatus.text = "失败：请先粘贴 Gemini API Key"
+                tvTestStatus.text = getString(R.string.missing_key)
                 return@setOnClickListener
             }
             AppPrefs.setGeminiApiKey(this, key)
             btnTest.isEnabled = false
             btnTest.text = "测试中..."
-            tvTestStatus.text = "正在拉取你账号可用的 Flash 模型..."
+            tvTestStatus.text = getString(R.string.fetch_models)
 
             testExecutor.execute {
                 val (models, listErr) = GeminiAudioTranslator.fetchAvailableFlashModels(key)

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/subRoot"
+    android:contentDescription="@string/view_history"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_subtitle_bar"
@@ -25,7 +26,7 @@
             android:background="@drawable/bg_overlay_chip"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
-            android:text="🔓"
+            android:text="@string/btn_sub_lock"
             android:textColor="#FFFFFF"
             android:textSize="11sp" />
 
@@ -37,9 +38,9 @@
             android:background="@drawable/bg_overlay_chip"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
-            android:text="西→中 ▾"
+            android:text="@string/btn_sub_lang"
             android:textColor="#FFFFFF"
-            android:textSize="10.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -49,13 +50,13 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="聆听中"
+            android:text="@string/sub_status"
             android:textColor="#B3FFFFFF"
-            android:textSize="10sp" />
+            android:textSize="11sp" />
 
         <TextView android:id="@+id/pauseLive" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:background="@drawable/bg_overlay_chip" android:padding="4dp" android:layout_marginEnd="4dp"
-            android:text="暂停" android:textColor="#FFFFFF" android:textSize="11sp" />
+            android:text="@string/pause_live" android:textColor="#FFFFFF" android:textSize="11sp" />
         <TextView
             android:id="@+id/btnSubSwitchMode"
             android:layout_width="wrap_content"
@@ -64,9 +65,9 @@
             android:background="@drawable/bg_overlay_chip"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
-            android:text="弹幕"
+            android:text="@string/btn_sub_switch_mode"
             android:textColor="#FFFFFF"
-            android:textSize="10.5sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/btnSubSettings"
@@ -76,7 +77,7 @@
             android:background="@drawable/bg_overlay_chip"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
-            android:text="⚙"
+            android:text="@string/btn_sub_settings"
             android:textColor="#FFFFFF"
             android:textSize="11sp" />
 
@@ -87,9 +88,9 @@
             android:background="@drawable/bg_overlay_chip"
             android:paddingHorizontal="7dp"
             android:paddingVertical="2dp"
-            android:text="✕"
+            android:text="@string/close_symbol"
             android:textColor="#FFFFFF"
-            android:textSize="10.5sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <!-- Previous subtitle layers (dynamically populated up to historyLayers - 1) -->
@@ -127,7 +128,7 @@
         android:shadowDx="0"
         android:shadowDy="1.5"
         android:shadowRadius="3"
-        android:text="等待语音输入..."
+        android:text="@string/sub_translated"
         android:textColor="#FFFFFF"
         android:textSize="16sp"
         android:textStyle="bold" />

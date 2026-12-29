@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.graphics.toColorInt
 
 class CaptionOverlay(
     private val service: CaptureService,
@@ -43,7 +44,7 @@ class CaptionOverlay(
     fun status(text: String) {
         subStatus.text = text
         subtitleView.findViewById<TextView>(R.id.pauseLive).text =
-            if (service.paused) "继续" else "暂停"
+            getString(if (service.paused) R.string.resume_live else R.string.pause_live)
     }
 
     fun draft(text: String) {
@@ -59,12 +60,14 @@ class CaptionOverlay(
     }
 
     fun resize() {
+        dismissCallback?.let { handler.removeCallbacks(it) }
         removeOverlays()
         initOverlays()
         applyOverlayModeAndStyle()
     }
 
     fun hide(hidden: Boolean) {
+        if (hidden) dismissCallback?.let { handler.removeCallbacks(it) }
         listOf(subtitleView, lockPillView, danmakuView, danmakuCtrlView).forEach {
             it.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         }
@@ -133,7 +136,7 @@ class CaptionOverlay(
         val showOrig = AppPrefs.showOriginal(this)
         val baseSp = AppPrefs.fontSizeSp(this).toFloat()
         val colorInt =
-            runCatching { Color.parseColor(AppPrefs.textColorHex(this)) }.getOrDefault(Color.WHITE)
+            runCatching { AppPrefs.textColorHex(this).toColorInt() }.getOrDefault(Color.WHITE)
         val tfStyle =
             when (AppPrefs.fontStyle(this)) {
                 AppPrefs.FONT_ITALIC -> Typeface.ITALIC
@@ -159,7 +162,7 @@ class CaptionOverlay(
                 val tv =
                     TextView(this).apply {
                         text = lineText
-                        textSize = (baseSp - 3f).coerceAtLeast(10f)
+                        textSize = (baseSp - 3f).coerceAtLeast(11f)
                         setTextColor(colorInt)
                         alpha = fade
                         maxLines = 2
@@ -175,7 +178,7 @@ class CaptionOverlay(
             if (showOrig && currentOriginal.isNotBlank()) View.VISIBLE else View.GONE
         subOriginal.text = currentOriginal
         val prefs = AppPrefs.sp(this)
-        subOriginal.textSize = prefs.getInt("origSize", 14).toFloat()
+        subOriginal.textSize = prefs.getInt("origSize", 14).coerceAtLeast(11).toFloat()
         subOriginal.setTextColor(prefs.getInt("origColor", Color.LTGRAY))
         val parent = subOriginal.parent as LinearLayout
         val first = minOf(parent.indexOfChild(subOriginal), parent.indexOfChild(subTranslated))
@@ -186,7 +189,7 @@ class CaptionOverlay(
         }
         subTranslated.visibility = View.VISIBLE
 
-        subTranslated.text = currentTranslated.ifBlank { "等待语音输入..." }
+        subTranslated.text = currentTranslated.ifBlank { getString(R.string.sub_translated) }
         subTranslated.textSize = baseSp
         subTranslated.setTextColor(colorInt)
         subTranslated.setTypeface(null, tfStyle)
@@ -202,10 +205,12 @@ class CaptionOverlay(
 
     private fun initOverlays() {
         val inflater = LayoutInflater.from(this)
+        // WindowManager receives its own LayoutParams. Resolve XML sizes without attaching.
+        val host = FrameLayout(this)
         val dm = resources.displayMetrics
         lanes.fill(0)
 
-        subtitleView = inflater.inflate(R.layout.overlay_subtitle, null)
+        subtitleView = inflater.inflate(R.layout.overlay_subtitle, host, false)
         subToolbar = subtitleView.findViewById(R.id.subToolbar)
         subHistoryContainer = subtitleView.findViewById(R.id.subHistoryContainer)
         btnSubLang = subtitleView.findViewById(R.id.btnSubLang)
@@ -232,7 +237,7 @@ class CaptionOverlay(
                 }
 
         // Tiny touchable unlock pill shown at the top-left corner when locked.
-        lockPillView = inflater.inflate(R.layout.overlay_lock_pill, null)
+        lockPillView = inflater.inflate(R.layout.overlay_lock_pill, host, false)
         lockPillParams =
             WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
@@ -283,28 +288,48 @@ class CaptionOverlay(
         var startY = 0
         var downRawX = 0f
         var downRawY = 0f
-        subtitleView.setOnTouchListener { _, e ->
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var multiTouch = false
+        var moved = false
+        var longPressed = false
+        subtitleView.setOnClickListener {
+            if (!AppPrefs.overlayLocked(this)) {
+                renderSubtitleLayers()
+                handler.removeCallbacks(fade)
+                handler.postDelayed(fade, 6000)
+            }
+        }
+        subtitleView.setOnLongClickListener {
+            if (currentOriginal.isBlank() || AppPrefs.overlayLocked(this)) false
+            else {
+                startActivity(
+                    Intent(service, HistoryActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .putExtra("study", true)
+                )
+                true
+            }
+        }
+        subtitleView.setOnTouchListener { view, e ->
             if (AppPrefs.overlayLocked(this)) return@setOnTouchListener false
             scale.onTouchEvent(e)
-            if (
-                e.pointerCount > 1 ||
-                    scale.isInProgress ||
-                    e.actionMasked == MotionEvent.ACTION_CANCEL
-            ) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                multiTouch = false
+                moved = false
+                longPressed = false
+            }
+            if (e.pointerCount > 1 || scale.isInProgress) multiTouch = true
+            if (multiTouch || e.actionMasked == MotionEvent.ACTION_CANCEL || longPressed) {
                 dismissCallback?.let { handler.removeCallbacks(it) }
                 return@setOnTouchListener true
             }
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    dismissCallback = Runnable {
-                        if (currentOriginal.isNotBlank())
-                            startActivity(
-                                Intent(service, HistoryActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    .putExtra("study", true)
-                            )
-                    }
-                    handler.postDelayed(dismissCallback!!, 600)
+                    dismissCallback = Runnable { longPressed = view.performLongClick() }
+                    handler.postDelayed(
+                        dismissCallback!!,
+                        android.view.ViewConfiguration.getLongPressTimeout().toLong(),
+                    )
                     startX = subtitleParams.x
                     startY = subtitleParams.y
                     downRawX = e.rawX
@@ -312,10 +337,10 @@ class CaptionOverlay(
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    if (
-                        kotlin.math.abs(e.rawX - downRawX) + kotlin.math.abs(e.rawY - downRawY) > 12
-                    )
-                        dismissCallback?.let { handler.removeCallbacks(it) }
+                    if (!moved && kotlin.math.hypot(e.rawX - downRawX, e.rawY - downRawY) <= slop)
+                        return@setOnTouchListener true
+                    moved = true
+                    dismissCallback?.let { handler.removeCallbacks(it) }
                     subtitleParams.x =
                         (startX + (e.rawX - downRawX).toInt()).coerceIn(
                             0,
@@ -331,7 +356,9 @@ class CaptionOverlay(
                 }
                 MotionEvent.ACTION_UP -> {
                     dismissCallback?.let { handler.removeCallbacks(it) }
-                    if (
+                    if (!moved && kotlin.math.hypot(e.rawX - downRawX, e.rawY - downRawY) <= slop) {
+                        view.performClick()
+                    } else if (
                         downRawY - e.rawY > 115 * dm.density &&
                             kotlin.math.abs(e.rawX - downRawX) < 55 * dm.density
                     ) {
@@ -364,7 +391,7 @@ class CaptionOverlay(
         subtitleView.findViewById<View>(R.id.btnSubStop).setOnClickListener { stopSelf() }
 
         // Danmaku overlay
-        danmakuView = inflater.inflate(R.layout.overlay_danmaku, null) as FrameLayout
+        danmakuView = inflater.inflate(R.layout.overlay_danmaku, host, false) as FrameLayout
         danmakuParams =
             WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -381,7 +408,7 @@ class CaptionOverlay(
                     y = (dm.heightPixels * 0.12f).toInt()
                 }
 
-        danmakuCtrlView = inflater.inflate(R.layout.overlay_danmaku_ctrl, null)
+        danmakuCtrlView = inflater.inflate(R.layout.overlay_danmaku_ctrl, host, false)
         danmakuCtrlParams =
             WindowManager.LayoutParams(
                     WindowManager.LayoutParams.WRAP_CONTENT,
@@ -421,8 +448,10 @@ class CaptionOverlay(
                 }
             }
 
-        btnSubLang.text = "${langPairShort()} ▾"
+        btnSubLang.text = getString(R.string.dropdown, langPairShort())
         btnSubLock.text = if (locked) "🔒" else "🔓"
+        subtitleView.isClickable = !locked
+        subtitleView.isLongClickable = !locked
         subToolbar.visibility = if (locked) View.GONE else View.VISIBLE
         if (!AppPrefs.liveDraftEnabled(this)) {
             subDraft.visibility = View.GONE
@@ -515,7 +544,7 @@ class CaptionOverlay(
         val dm = resources.displayMetrics
         val sizeSp = AppPrefs.fontSizeSp(this).toFloat()
         val colorInt =
-            runCatching { Color.parseColor(AppPrefs.textColorHex(this)) }.getOrDefault(Color.WHITE)
+            runCatching { AppPrefs.textColorHex(this).toColorInt() }.getOrDefault(Color.WHITE)
         val now = android.os.SystemClock.elapsedRealtime()
         val lane = lanes.indices.minBy { lanes[it] }
         val delay = (lanes[lane] - now).coerceAtLeast(0)
